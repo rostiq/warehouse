@@ -4,7 +4,12 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "build": "npm run build -w @warehouse/shared && npm run build -w @warehouse/api",
+    "start": "npm run start -w @warehouse/api",
     "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "engines": {
+    "node": ">=22"
   },
   "keywords": [],
   "author": "",
