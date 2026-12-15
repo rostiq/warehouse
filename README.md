@@ -14,7 +14,7 @@ A closed-source, Odoo-inspired Warehouse Management System designed for granular
 
 - **Monorepo:** `npm` workspaces
 - **Frontend (`apps/web`):** React, TypeScript, Vite
-- **Backend (`apps/api`):** Node.js, Express 5, TypeScript, Prisma 8 (`contract.prisma`), SQLite
+- **Backend (`apps/api`):** Node.js, Express 5, TypeScript, Prisma 8 (`contract.prisma`), PostgreSQL
 - **Shared (`packages/shared`):** TypeScript types & Zod validation schemas
 
 ## Quick Start
@@ -23,8 +23,8 @@ A closed-source, Odoo-inspired Warehouse Management System designed for granular
 # 1. Install dependencies & link workspaces
 npm install
 
-# 2. Initialize & seed local SQLite database
-npm exec -w apps/api -- prisma db init -- --db "./dev.db"
+# 2. Set DATABASE_URL in apps/api/.env, then apply migrations and seed
+npm exec -w apps/api -- prisma db migrate
 npm run db:seed -w apps/api
 
 # 3. Start API server (http://localhost:3001)

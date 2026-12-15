@@ -1,9 +1,9 @@
 import type { CreateLocationInput, LocationDto } from '@warehouse/shared';
-import type { Scalars } from '@prisma/orm-sqlite/family-contract/types';
+import type { Scalars } from '@prisma/orm-postgres/family-contract/types';
 import type { Models } from '../prisma/contract.d.js';
 import { db } from '../prisma/db.js';
 
-type LocationRow = Scalars<Models.Location>;
+type LocationRow = Scalars<Models.public_Location>;
 
 export type CreateLocationResult =
   | { ok: true; location: LocationDto }
@@ -22,7 +22,7 @@ export function toLocationDto(row: LocationRow): LocationDto {
 }
 
 export async function listLocations(): Promise<LocationDto[]> {
-  const locations = await db.orm.Location.orderBy((loc) =>
+  const locations = await db.orm.public.Location.orderBy((loc) =>
     loc.code.asc(),
   ).all();
 
@@ -32,7 +32,7 @@ export async function listLocations(): Promise<LocationDto[]> {
 export async function createLocation(
   input: CreateLocationInput,
 ): Promise<CreateLocationResult> {
-  const existing = await db.orm.Location.select('id')
+  const existing = await db.orm.public.Location.select('id')
     .where({ code: input.code })
     .first();
 
@@ -42,7 +42,7 @@ export async function createLocation(
 
   const parentId = input.parentId ?? null;
   if (parentId !== null) {
-    const parent = await db.orm.Location.select('id')
+    const parent = await db.orm.public.Location.select('id')
       .where({ id: parentId })
       .first();
 
@@ -51,7 +51,7 @@ export async function createLocation(
     }
   }
 
-  const created = await db.orm.Location.create({
+  const created = await db.orm.public.Location.create({
     code: input.code,
     name: input.name,
     type: input.type,

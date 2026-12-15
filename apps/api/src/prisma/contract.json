@@ -1,32 +1,32 @@
 {
   "formatVersion": 1,
   "targetFamily": "sql",
-  "target": "sqlite",
-  "profileHash": "357fbac0a0cecb0c2788ca86b5b7cbba92d4ecb7ea5d11531a4492675188cd2b",
+  "target": "postgres",
+  "profileHash": "acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310",
   "roots": {
     "Item": {
       "model": "Item",
-      "namespace": "__unbound__"
+      "namespace": "public"
     },
     "Location": {
       "model": "Location",
-      "namespace": "__unbound__"
+      "namespace": "public"
     },
     "StockMove": {
       "model": "StockMove",
-      "namespace": "__unbound__"
+      "namespace": "public"
     },
     "User": {
       "model": "User",
-      "namespace": "__unbound__"
+      "namespace": "public"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "public": {
         "enum": {
           "LocationType": {
-            "codecId": "sqlite/text@1",
+            "codecId": "pg/text@1",
             "members": [
               {
                 "name": "warehouse",
@@ -47,7 +47,7 @@
             ]
           },
           "UserRole": {
-            "codecId": "sqlite/text@1",
+            "codecId": "pg/text@1",
             "members": [
               {
                 "name": "admin",
@@ -70,8 +70,11 @@
               "createdAt": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/datetime@1",
-                  "kind": "scalar"
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "createdById": {
@@ -107,7 +110,7 @@
               "name": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/text@1",
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -124,29 +127,32 @@
               "quantity": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/real@1",
+                  "codecId": "pg/float8@1",
                   "kind": "scalar"
                 }
               },
               "sku": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/text@1",
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
               "unit": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/text@1",
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
               "updatedAt": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/datetime@1",
-                  "kind": "scalar"
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               }
             },
@@ -163,7 +169,7 @@
                 },
                 "to": {
                   "model": "Item",
-                  "namespace": "__unbound__"
+                  "namespace": "public"
                 }
               },
               "createdBy": {
@@ -179,7 +185,7 @@
                 },
                 "to": {
                   "model": "User",
-                  "namespace": "__unbound__"
+                  "namespace": "public"
                 }
               },
               "location": {
@@ -195,7 +201,7 @@
                 },
                 "to": {
                   "model": "Location",
-                  "namespace": "__unbound__"
+                  "namespace": "public"
                 }
               },
               "parentItem": {
@@ -211,7 +217,7 @@
                 },
                 "to": {
                   "model": "Item",
-                  "namespace": "__unbound__"
+                  "namespace": "public"
                 }
               },
               "stockMoves": {
@@ -226,7 +232,7 @@
                 },
                 "to": {
                   "model": "StockMove",
-                  "namespace": "__unbound__"
+                  "namespace": "public"
                 }
               }
             },
@@ -263,7 +269,7 @@
                   "column": "updatedAt"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "public",
               "table": "Item"
             }
           },
@@ -272,15 +278,18 @@
               "code": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/text@1",
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
               "createdAt": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/datetime@1",
-                  "kind": "scalar"
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "id": {
@@ -296,7 +305,7 @@
               "name": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/text@1",
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -313,21 +322,24 @@
               "type": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/text@1",
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 },
                 "valueSet": {
                   "entityKind": "enum",
                   "entityName": "LocationType",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "public",
                   "plane": "domain"
                 }
               },
               "updatedAt": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/datetime@1",
-                  "kind": "scalar"
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               }
             },
@@ -344,7 +356,7 @@
                 },
                 "to": {
                   "model": "Location",
-                  "namespace": "__unbound__"
+                  "namespace": "public"
                 }
               },
               "incomingMoves": {
@@ -359,7 +371,7 @@
                 },
                 "to": {
                   "model": "StockMove",
-                  "namespace": "__unbound__"
+                  "namespace": "public"
                 }
               },
               "items": {
@@ -374,7 +386,7 @@
                 },
                 "to": {
                   "model": "Item",
-                  "namespace": "__unbound__"
+                  "namespace": "public"
                 }
               },
               "outgoingMoves": {
@@ -389,7 +401,7 @@
                 },
                 "to": {
                   "model": "StockMove",
-                  "namespace": "__unbound__"
+                  "namespace": "public"
                 }
               },
               "parent": {
@@ -405,7 +417,7 @@
                 },
                 "to": {
                   "model": "Location",
-                  "namespace": "__unbound__"
+                  "namespace": "public"
                 }
               }
             },
@@ -433,7 +445,7 @@
                   "column": "updatedAt"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "public",
               "table": "Location"
             }
           },
@@ -442,8 +454,11 @@
               "createdAt": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/datetime@1",
-                  "kind": "scalar"
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "fromLocationId": {
@@ -479,7 +494,7 @@
               "note": {
                 "nullable": true,
                 "type": {
-                  "codecId": "sqlite/text@1",
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -496,7 +511,7 @@
               "quantity": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/real@1",
+                  "codecId": "pg/float8@1",
                   "kind": "scalar"
                 }
               },
@@ -525,7 +540,7 @@
                 },
                 "to": {
                   "model": "Location",
-                  "namespace": "__unbound__"
+                  "namespace": "public"
                 }
               },
               "item": {
@@ -541,7 +556,7 @@
                 },
                 "to": {
                   "model": "Item",
-                  "namespace": "__unbound__"
+                  "namespace": "public"
                 }
               },
               "performedBy": {
@@ -557,7 +572,7 @@
                 },
                 "to": {
                   "model": "User",
-                  "namespace": "__unbound__"
+                  "namespace": "public"
                 }
               },
               "toLocation": {
@@ -573,7 +588,7 @@
                 },
                 "to": {
                   "model": "Location",
-                  "namespace": "__unbound__"
+                  "namespace": "public"
                 }
               }
             },
@@ -604,7 +619,7 @@
                   "column": "toLocationId"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "public",
               "table": "StockMove"
             }
           },
@@ -613,14 +628,17 @@
               "createdAt": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/datetime@1",
-                  "kind": "scalar"
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "email": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/text@1",
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -637,42 +655,45 @@
               "isActive": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/boolean@1",
+                  "codecId": "pg/bool@1",
                   "kind": "scalar"
                 }
               },
               "name": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/text@1",
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
               "passwordHash": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/text@1",
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
               "role": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/text@1",
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 },
                 "valueSet": {
                   "entityKind": "enum",
                   "entityName": "UserRole",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "public",
                   "plane": "domain"
                 }
               },
               "updatedAt": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sqlite/datetime@1",
-                  "kind": "scalar"
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               }
             },
@@ -689,7 +710,7 @@
                 },
                 "to": {
                   "model": "Item",
-                  "namespace": "__unbound__"
+                  "namespace": "public"
                 }
               },
               "stockMoves": {
@@ -704,7 +725,7 @@
                 },
                 "to": {
                   "model": "StockMove",
-                  "namespace": "__unbound__"
+                  "namespace": "public"
                 }
               }
             },
@@ -735,7 +756,7 @@
                   "column": "updatedAt"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "public",
               "table": "User"
             }
           }
@@ -745,19 +766,22 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "public": {
         "entries": {
           "table": {
             "Item": {
               "columns": {
                 "createdAt": {
-                  "codecId": "sqlite/datetime@1",
-                  "dataType": "sqlite/datetime",
-                  "nullable": false
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 },
                 "createdById": {
                   "codecId": "sql/char@1",
-                  "dataType": "sqlite/character",
+                  "dataType": "pg/char",
                   "nullable": false,
                   "typeParams": {
                     "length": 36
@@ -765,7 +789,7 @@
                 },
                 "id": {
                   "codecId": "sql/char@1",
-                  "dataType": "sqlite/character",
+                  "dataType": "pg/char",
                   "nullable": false,
                   "typeParams": {
                     "length": 36
@@ -773,28 +797,28 @@
                 },
                 "locationId": {
                   "codecId": "sql/char@1",
-                  "dataType": "sqlite/character",
+                  "dataType": "pg/char",
                   "nullable": false,
                   "typeParams": {
                     "length": 36
                   }
                 },
                 "name": {
-                  "codecId": "sqlite/text@1",
-                  "dataType": "sqlite/text",
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "parentItemId": {
                   "codecId": "sql/char@1",
-                  "dataType": "sqlite/character",
+                  "dataType": "pg/char",
                   "nullable": true,
                   "typeParams": {
                     "length": 36
                   }
                 },
                 "quantity": {
-                  "codecId": "sqlite/real@1",
-                  "dataType": "sqlite/real",
+                  "codecId": "pg/float8@1",
+                  "dataType": "pg/float8",
                   "default": {
                     "kind": "literal",
                     "value": 0
@@ -802,19 +826,22 @@
                   "nullable": false
                 },
                 "sku": {
-                  "codecId": "sqlite/text@1",
-                  "dataType": "sqlite/text",
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "unit": {
-                  "codecId": "sqlite/text@1",
-                  "dataType": "sqlite/text",
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "updatedAt": {
-                  "codecId": "sqlite/datetime@1",
-                  "dataType": "sqlite/datetime",
-                  "nullable": false
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "foreignKeys": [
@@ -827,14 +854,14 @@
                     "columns": [
                       "createdById"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "public",
                     "tableName": "Item"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "public",
                     "tableName": "User"
                   }
                 },
@@ -847,14 +874,14 @@
                     "columns": [
                       "locationId"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "public",
                     "tableName": "Item"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "public",
                     "tableName": "Location"
                   }
                 },
@@ -867,14 +894,14 @@
                     "columns": [
                       "parentItemId"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "public",
                     "tableName": "Item"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "public",
                     "tableName": "Item"
                   }
                 }
@@ -919,53 +946,66 @@
               ]
             },
             "Location": {
+              "checks": [
+                {
+                  "expression": "\"type\" IN ('warehouse', 'rack', 'bin', 'virtual')",
+                  "name": "Location_type_check_a3d1f973",
+                  "prefix": "Location_type_check"
+                }
+              ],
               "columns": {
                 "code": {
-                  "codecId": "sqlite/text@1",
-                  "dataType": "sqlite/text",
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "createdAt": {
-                  "codecId": "sqlite/datetime@1",
-                  "dataType": "sqlite/datetime",
-                  "nullable": false
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 },
                 "id": {
                   "codecId": "sql/char@1",
-                  "dataType": "sqlite/character",
+                  "dataType": "pg/char",
                   "nullable": false,
                   "typeParams": {
                     "length": 36
                   }
                 },
                 "name": {
-                  "codecId": "sqlite/text@1",
-                  "dataType": "sqlite/text",
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "parentId": {
                   "codecId": "sql/char@1",
-                  "dataType": "sqlite/character",
+                  "dataType": "pg/char",
                   "nullable": true,
                   "typeParams": {
                     "length": 36
                   }
                 },
                 "type": {
-                  "codecId": "sqlite/text@1",
-                  "dataType": "sqlite/text",
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "nullable": false,
                   "valueSet": {
                     "entityKind": "valueSet",
                     "entityName": "LocationType",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "public",
                     "plane": "storage"
                   }
                 },
                 "updatedAt": {
-                  "codecId": "sqlite/datetime@1",
-                  "dataType": "sqlite/datetime",
-                  "nullable": false
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "foreignKeys": [
@@ -978,14 +1018,14 @@
                     "columns": [
                       "parentId"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "public",
                     "tableName": "Location"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "public",
                     "tableName": "Location"
                   }
                 }
@@ -1016,13 +1056,16 @@
             "StockMove": {
               "columns": {
                 "createdAt": {
-                  "codecId": "sqlite/datetime@1",
-                  "dataType": "sqlite/datetime",
-                  "nullable": false
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 },
                 "fromLocationId": {
                   "codecId": "sql/char@1",
-                  "dataType": "sqlite/character",
+                  "dataType": "pg/char",
                   "nullable": true,
                   "typeParams": {
                     "length": 36
@@ -1030,7 +1073,7 @@
                 },
                 "id": {
                   "codecId": "sql/char@1",
-                  "dataType": "sqlite/character",
+                  "dataType": "pg/char",
                   "nullable": false,
                   "typeParams": {
                     "length": 36
@@ -1038,33 +1081,33 @@
                 },
                 "itemId": {
                   "codecId": "sql/char@1",
-                  "dataType": "sqlite/character",
+                  "dataType": "pg/char",
                   "nullable": false,
                   "typeParams": {
                     "length": 36
                   }
                 },
                 "note": {
-                  "codecId": "sqlite/text@1",
-                  "dataType": "sqlite/text",
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "nullable": true
                 },
                 "performedById": {
                   "codecId": "sql/char@1",
-                  "dataType": "sqlite/character",
+                  "dataType": "pg/char",
                   "nullable": false,
                   "typeParams": {
                     "length": 36
                   }
                 },
                 "quantity": {
-                  "codecId": "sqlite/real@1",
-                  "dataType": "sqlite/real",
+                  "codecId": "pg/float8@1",
+                  "dataType": "pg/float8",
                   "nullable": false
                 },
                 "toLocationId": {
                   "codecId": "sql/char@1",
-                  "dataType": "sqlite/character",
+                  "dataType": "pg/char",
                   "nullable": true,
                   "typeParams": {
                     "length": 36
@@ -1081,14 +1124,14 @@
                     "columns": [
                       "fromLocationId"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "public",
                     "tableName": "StockMove"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "public",
                     "tableName": "Location"
                   }
                 },
@@ -1101,14 +1144,14 @@
                     "columns": [
                       "itemId"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "public",
                     "tableName": "StockMove"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "public",
                     "tableName": "Item"
                   }
                 },
@@ -1121,14 +1164,14 @@
                     "columns": [
                       "performedById"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "public",
                     "tableName": "StockMove"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "public",
                     "tableName": "User"
                   }
                 },
@@ -1141,14 +1184,14 @@
                     "columns": [
                       "toLocationId"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "public",
                     "tableName": "StockMove"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "public",
                     "tableName": "Location"
                   }
                 }
@@ -1195,28 +1238,38 @@
               "uniques": []
             },
             "User": {
+              "checks": [
+                {
+                  "expression": "\"role\" IN ('admin', 'manager', 'staff')",
+                  "name": "User_role_check_e9ded123",
+                  "prefix": "User_role_check"
+                }
+              ],
               "columns": {
                 "createdAt": {
-                  "codecId": "sqlite/datetime@1",
-                  "dataType": "sqlite/datetime",
-                  "nullable": false
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 },
                 "email": {
-                  "codecId": "sqlite/text@1",
-                  "dataType": "sqlite/text",
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "id": {
                   "codecId": "sql/char@1",
-                  "dataType": "sqlite/character",
+                  "dataType": "pg/char",
                   "nullable": false,
                   "typeParams": {
                     "length": 36
                   }
                 },
                 "isActive": {
-                  "codecId": "sqlite/boolean@1",
-                  "dataType": "sqlite/boolean",
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
                   "default": {
                     "kind": "literal",
                     "value": true
@@ -1224,18 +1277,18 @@
                   "nullable": false
                 },
                 "name": {
-                  "codecId": "sqlite/text@1",
-                  "dataType": "sqlite/text",
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "passwordHash": {
-                  "codecId": "sqlite/text@1",
-                  "dataType": "sqlite/text",
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "role": {
-                  "codecId": "sqlite/text@1",
-                  "dataType": "sqlite/text",
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "default": {
                     "kind": "literal",
                     "value": "staff"
@@ -1244,14 +1297,17 @@
                   "valueSet": {
                     "entityKind": "valueSet",
                     "entityName": "UserRole",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "public",
                     "plane": "storage"
                   }
                 },
                 "updatedAt": {
-                  "codecId": "sqlite/datetime@1",
-                  "dataType": "sqlite/datetime",
-                  "nullable": false
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "foreignKeys": [],
@@ -1290,24 +1346,28 @@
             }
           }
         },
-        "id": "__unbound__"
+        "id": "public",
+        "kind": "postgres-schema"
       }
     },
-    "storageHash": "55df04d3415845196ce1e6f75f9c885f94bbcb16be4cb646995af2f78af9c603"
+    "storageHash": "f78df5a1e768fc16aa8b98b16421236b1b598958ac483cf2d65a37f099941cb5"
   },
   "execution": {
-    "executionHash": "2aa99353369e4afef59c71a64378a446761c5643613e93deedf23361110eb681",
+    "executionHash": "9382dc05a98931c4ab6e4fffe719776d64ea6152e79f491f9488f331b1c47f55",
     "mutations": {
       "defaults": [
         {
           "onCreate": {
             "id": "timestampNow",
-            "kind": "generator"
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
           },
           "ref": {
             "entry": "Item",
             "field": "createdAt",
-            "namespace": "__unbound__"
+            "namespace": "public"
           }
         },
         {
@@ -1318,33 +1378,42 @@
           "ref": {
             "entry": "Item",
             "field": "id",
-            "namespace": "__unbound__"
+            "namespace": "public"
           }
         },
         {
           "onCreate": {
             "id": "timestampNow",
-            "kind": "generator"
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
           },
           "onUpdate": {
             "id": "timestampNow",
-            "kind": "generator"
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
           },
           "ref": {
             "entry": "Item",
             "field": "updatedAt",
-            "namespace": "__unbound__"
+            "namespace": "public"
           }
         },
         {
           "onCreate": {
             "id": "timestampNow",
-            "kind": "generator"
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
           },
           "ref": {
             "entry": "Location",
             "field": "createdAt",
-            "namespace": "__unbound__"
+            "namespace": "public"
           }
         },
         {
@@ -1355,33 +1424,42 @@
           "ref": {
             "entry": "Location",
             "field": "id",
-            "namespace": "__unbound__"
+            "namespace": "public"
           }
         },
         {
           "onCreate": {
             "id": "timestampNow",
-            "kind": "generator"
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
           },
           "onUpdate": {
             "id": "timestampNow",
-            "kind": "generator"
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
           },
           "ref": {
             "entry": "Location",
             "field": "updatedAt",
-            "namespace": "__unbound__"
+            "namespace": "public"
           }
         },
         {
           "onCreate": {
             "id": "timestampNow",
-            "kind": "generator"
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
           },
           "ref": {
             "entry": "StockMove",
             "field": "createdAt",
-            "namespace": "__unbound__"
+            "namespace": "public"
           }
         },
         {
@@ -1392,18 +1470,21 @@
           "ref": {
             "entry": "StockMove",
             "field": "id",
-            "namespace": "__unbound__"
+            "namespace": "public"
           }
         },
         {
           "onCreate": {
             "id": "timestampNow",
-            "kind": "generator"
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
           },
           "ref": {
             "entry": "User",
             "field": "createdAt",
-            "namespace": "__unbound__"
+            "namespace": "public"
           }
         },
         {
@@ -1414,22 +1495,28 @@
           "ref": {
             "entry": "User",
             "field": "id",
-            "namespace": "__unbound__"
+            "namespace": "public"
           }
         },
         {
           "onCreate": {
             "id": "timestampNow",
-            "kind": "generator"
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
           },
           "onUpdate": {
             "id": "timestampNow",
-            "kind": "generator"
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
           },
           "ref": {
             "entry": "User",
             "field": "updatedAt",
-            "namespace": "__unbound__"
+            "namespace": "public"
           }
         }
       ]
@@ -1437,16 +1524,25 @@
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",
-    "db.foreignKeys",
+    "db.checkConstraint",
+    "db.defaultInInsert",
+    "db.distinctOn",
+    "db.forKeyShare",
+    "db.forNoKeyUpdate",
+    "db.forShare",
+    "db.forUpdate",
     "db.insertOnConflictSkip",
     "db.insertOnConflictTarget",
     "db.insertOnConflictWithoutTarget",
     "db.jsonAgg",
     "db.jsonAggWithoutTruncation",
-    "db.limit",
-    "db.orderBy",
+    "db.lateral",
+    "db.lockNowait",
+    "db.lockOf",
+    "db.lockSkipLocked",
     "db.outerReferencesInDerivedTables",
-    "db.returning"
+    "db.returning",
+    "db.scalarList"
   ],
   "extensions": {},
   "meta": {},

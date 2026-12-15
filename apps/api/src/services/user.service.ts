@@ -1,10 +1,10 @@
 import type { CreateUserInput, UserDto } from '@warehouse/shared';
-import type { Scalars } from '@prisma/orm-sqlite/family-contract/types';
+import type { Scalars } from '@prisma/orm-postgres/family-contract/types';
 import type { Models } from '../prisma/contract.d.js';
 import { db } from '../prisma/db.js';
 import { hashPassword, verifyPassword } from '../lib/crypto.js';
 
-type UserRowWithoutPassword = Omit<Scalars<Models.User>, 'passwordHash'>;
+type UserRowWithoutPassword = Omit<Scalars<Models.public_User>, 'passwordHash'>;
 
 export type AuthenticateUserResult =
   | { ok: true; user: UserDto }
@@ -33,7 +33,7 @@ export async function authenticateUser(
   email: string,
   password: string,
 ): Promise<AuthenticateUserResult> {
-  const user = await db.orm.User.where({ email }).first();
+  const user = await db.orm.public.User.where({ email }).first();
   if (!user) {
     return { ok: false, reason: 'invalid_credentials' };
   }
@@ -51,7 +51,7 @@ export async function authenticateUser(
 }
 
 export async function getActiveUserById(id: string): Promise<UserDto | null> {
-  const user = await db.orm.User.select(
+  const user = await db.orm.public.User.select(
     'id',
     'email',
     'name',
@@ -71,7 +71,7 @@ export async function getActiveUserById(id: string): Promise<UserDto | null> {
 }
 
 export async function listUsers(): Promise<UserDto[]> {
-  const users = await db.orm.User.select(
+  const users = await db.orm.public.User.select(
     'id',
     'email',
     'name',
@@ -89,7 +89,7 @@ export async function listUsers(): Promise<UserDto[]> {
 export async function createUser(
   input: CreateUserInput,
 ): Promise<CreateUserResult> {
-  const existing = await db.orm.User.select('id')
+  const existing = await db.orm.public.User.select('id')
     .where({ email: input.email })
     .first();
 
@@ -97,7 +97,7 @@ export async function createUser(
     return { ok: false, reason: 'email_taken' };
   }
 
-  const created = await db.orm.User.select(
+  const created = await db.orm.public.User.select(
     'id',
     'email',
     'name',

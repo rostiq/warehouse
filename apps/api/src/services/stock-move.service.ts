@@ -5,11 +5,11 @@ import type {
   StockMoveWithRelationsDto,
   UserSummaryDto,
 } from '@warehouse/shared';
-import type { Scalars } from '@prisma/orm-sqlite/family-contract/types';
+import type { Scalars } from '@prisma/orm-postgres/family-contract/types';
 import type { Models } from '../prisma/contract.d.js';
 import { db } from '../prisma/db.js';
 
-type StockMoveWithRelationsRow = Scalars<Models.StockMove> & {
+type StockMoveWithRelationsRow = Scalars<Models.public_StockMove> & {
   item: ItemSummaryDto | null;
   fromLocation: LocationSummaryDto | null;
   toLocation: LocationSummaryDto | null;
@@ -82,7 +82,7 @@ export function toStockMoveWithRelationsDto(
 }
 
 export async function listStockMoves(): Promise<StockMoveWithRelationsDto[]> {
-  const moves = await db.orm.StockMove.include('item', (item) =>
+  const moves = await db.orm.public.StockMove.include('item', (item) =>
     item.select('id', 'sku', 'name', 'unit'),
   )
     .include('fromLocation', (loc) => loc.select('id', 'code', 'name', 'type'))
@@ -104,7 +104,7 @@ export async function createStockMove(
   const toLocationId = input.toLocationId ?? null;
 
   return db.transaction(async (tx): Promise<CreateStockMoveResult> => {
-    const item = await tx.orm.Item.select(
+    const item = await tx.orm.public.Item.select(
       'id',
       'sku',
       'name',
@@ -121,7 +121,7 @@ export async function createStockMove(
 
     let fromLocation: LocationSummaryDto | null = null;
     if (fromLocationId !== null) {
-      const foundFrom = await tx.orm.Location.select(
+      const foundFrom = await tx.orm.public.Location.select(
         'id',
         'code',
         'name',
@@ -143,7 +143,7 @@ export async function createStockMove(
 
     let toLocation: LocationSummaryDto | null = null;
     if (toLocationId !== null) {
-      const foundTo = await tx.orm.Location.select(
+      const foundTo = await tx.orm.public.Location.select(
         'id',
         'code',
         'name',
@@ -159,7 +159,7 @@ export async function createStockMove(
       toLocation = foundTo;
     }
 
-    const performer = await tx.orm.User.select('id', 'name', 'email', 'role')
+    const performer = await tx.orm.public.User.select('id', 'name', 'email', 'role')
       .where({ id: performedById })
       .first();
 
@@ -193,12 +193,12 @@ export async function createStockMove(
       return { ok: false, reason: 'to_location_not_found' };
     }
 
-    await tx.orm.Item.where({ id: item.id }).update({
+    await tx.orm.public.Item.where({ id: item.id }).update({
       quantity: nextQuantity,
       locationId: nextLocationId,
     });
 
-    const createdMove = await tx.orm.StockMove.create({
+    const createdMove = await tx.orm.public.StockMove.create({
       itemId: item.id,
       fromLocationId,
       toLocationId,

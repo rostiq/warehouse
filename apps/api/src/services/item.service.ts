@@ -4,12 +4,12 @@ import type {
   ItemWithRelationsDto,
   LocationSummaryDto,
 } from '@warehouse/shared';
-import type { Scalars } from '@prisma/orm-sqlite/family-contract/types';
-import { and, or } from '@prisma/orm-sqlite/orm-client';
+import type { Scalars } from '@prisma/orm-postgres/family-contract/types';
+import { and, or } from '@prisma/orm-postgres/orm-client';
 import type { Models } from '../prisma/contract.d.js';
 import { db } from '../prisma/db.js';
 
-type ItemWithRelationsRow = Scalars<Models.Item> & {
+type ItemWithRelationsRow = Scalars<Models.public_Item> & {
   location: LocationSummaryDto | null;
   parentItem: { id: string; sku: string; name: string } | null;
 };
@@ -91,7 +91,7 @@ async function hasParentItemCycle(
 
     const lookupId: string = cursorId;
     const ancestor: { id: string; parentItemId: string | null } | null =
-      await db.orm.Item.select('id', 'parentItemId')
+      await db.orm.public.Item.select('id', 'parentItemId')
         .where({ id: lookupId })
         .first();
 
@@ -109,7 +109,7 @@ async function hasParentItemCycle(
 export async function listItems(
   filters: ItemsQueryInput,
 ): Promise<ItemWithRelationsDto[]> {
-  const baseQuery = db.orm.Item.include('location', (loc) =>
+  const baseQuery = db.orm.public.Item.include('location', (loc) =>
     loc.select('id', 'code', 'name', 'type'),
   ).include('parentItem', (parent) => parent.select('id', 'sku', 'name'));
 
@@ -143,7 +143,7 @@ export async function createItem(
   input: CreateItemInput,
   createdById: string,
 ): Promise<CreateItemResult> {
-  const existingBySku = await db.orm.Item.select('id')
+  const existingBySku = await db.orm.public.Item.select('id')
     .where({ sku: input.sku })
     .first();
 
@@ -151,7 +151,7 @@ export async function createItem(
     return { ok: false, reason: 'sku_taken' };
   }
 
-  const location = await db.orm.Location.select('id', 'code', 'name', 'type')
+  const location = await db.orm.public.Location.select('id', 'code', 'name', 'type')
     .where({ id: input.locationId })
     .first();
 
@@ -164,7 +164,7 @@ export async function createItem(
     null;
 
   if (parentItemId !== null) {
-    const parent = await db.orm.Item.select('id', 'sku', 'name')
+    const parent = await db.orm.public.Item.select('id', 'sku', 'name')
       .where({ id: parentItemId })
       .first();
 
@@ -180,7 +180,7 @@ export async function createItem(
     parentItemSummary = parent;
   }
 
-  const created = await db.orm.Item.create({
+  const created = await db.orm.public.Item.create({
     sku: input.sku,
     name: input.name,
     unit: input.unit,

@@ -5,7 +5,7 @@ import { db } from './db.js';
 
 async function ensureAdminUser() {
   const email = 'admin@warehouse.local';
-  const existing = await db.orm.User.select(
+  const existing = await db.orm.public.User.select(
     'id',
     'email',
     'name',
@@ -20,7 +20,7 @@ async function ensureAdminUser() {
   }
 
   const role: UserRole = 'admin';
-  return db.orm.User.select('id', 'email', 'name', 'role', 'isActive').create({
+  return db.orm.public.User.select('id', 'email', 'name', 'role', 'isActive').create({
     email,
     name: 'Warehouse Admin',
     passwordHash: hashPassword('Admin12345!'),
@@ -35,7 +35,7 @@ async function ensureLocation(input: {
   type: LocationType;
   parentId: string | null;
 }) {
-  const existing = await db.orm.Location.select(
+  const existing = await db.orm.public.Location.select(
     'id',
     'code',
     'name',
@@ -49,7 +49,7 @@ async function ensureLocation(input: {
     return existing;
   }
 
-  return db.orm.Location.select(
+  return db.orm.public.Location.select(
     'id',
     'code',
     'name',
@@ -67,7 +67,7 @@ async function ensureItem(input: {
   parentItemId: string | null;
   createdById: string;
 }) {
-  const existing = await db.orm.Item.select(
+  const existing = await db.orm.public.Item.select(
     'id',
     'sku',
     'name',
@@ -83,7 +83,7 @@ async function ensureItem(input: {
     return existing;
   }
 
-  return db.orm.Item.select(
+  return db.orm.public.Item.select(
     'id',
     'sku',
     'name',
