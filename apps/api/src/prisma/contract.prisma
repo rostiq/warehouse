@@ -1,0 +1,86 @@
+// use prisma-8
+
+enum UserRole {
+  admin   = "admin"
+  manager = "manager"
+  staff   = "staff"
+}
+
+enum LocationType {
+  warehouse = "warehouse"
+  rack      = "rack"
+  bin       = "bin"
+  virtual   = "virtual"
+}
+
+model User {
+  id           sql.UuidString     @id @onCreate(uuid())
+  email        String             @unique
+  name         String
+  passwordHash String
+  role         UserRole           @default(staff)
+  isActive     Boolean            @default(true)
+  createdItems Item[]
+  stockMoves   StockMove[]
+  createdAt    temporal.CreatedAt
+  updatedAt    temporal.UpdatedAt
+}
+
+model Location {
+  id            sql.UuidString     @id @onCreate(uuid())
+  code          String             @unique
+  name          String
+  type          LocationType
+  parentId      sql.UuidString?
+  parent        Location?          @relation("LocationHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children      Location[]         @relation("LocationHierarchy")
+  items         Item[]
+  outgoingMoves StockMove[]        @relation("StockMoveFromLocation")
+  incomingMoves StockMove[]        @relation("StockMoveToLocation")
+  createdAt     temporal.CreatedAt
+  updatedAt     temporal.UpdatedAt
+
+  @@index([parentId])
+}
+
+model Item {
+  id           sql.UuidString     @id @onCreate(uuid())
+  sku          String             @unique
+  name         String
+  unit         String
+  quantity     Float              @default(0)
+  locationId   sql.UuidString
+  location     Location           @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  parentItemId sql.UuidString?
+  parentItem   Item?              @relation("ItemHierarchy", fields: [parentItemId], references: [id], onDelete: Restrict)
+  childItems   Item[]             @relation("ItemHierarchy")
+  createdById  sql.UuidString
+  createdBy    User               @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  stockMoves   StockMove[]
+  createdAt    temporal.CreatedAt
+  updatedAt    temporal.UpdatedAt
+
+  @@index([locationId])
+  @@index([parentItemId])
+  @@index([createdById])
+}
+
+model StockMove {
+  id             sql.UuidString     @id @onCreate(uuid())
+  itemId         sql.UuidString
+  item           Item               @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  fromLocationId sql.UuidString?
+  fromLocation   Location?          @relation("StockMoveFromLocation", fields: [fromLocationId], references: [id], onDelete: Restrict)
+  toLocationId   sql.UuidString?
+  toLocation     Location?          @relation("StockMoveToLocation", fields: [toLocationId], references: [id], onDelete: Restrict)
+  quantity       Float
+  note           String?
+  performedById  sql.UuidString
+  performedBy    User               @relation(fields: [performedById], references: [id], onDelete: Restrict)
+  createdAt      temporal.CreatedAt
+
+  @@index([itemId])
+  @@index([fromLocationId])
+  @@index([toLocationId])
+  @@index([performedById])
+}

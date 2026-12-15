@@ -1,0 +1,15 @@
+---
+description: React, Vite, Tailwind CSS, shadcn/ui, and TanStack Query rules for the dashboard
+globs:
+  - "apps/web/src/**/*.tsx"
+  - "apps/web/src/**/*.ts"
+alwaysApply: false
+---
+
+# Frontend Dashboard Rules
+
+- Use functional components with explicit, clean prop types.
+- Keep UI components decoupled from raw API fetching and database details: presentation and local UI state live in components/widgets, while server data hooks live in dedicated query/service modules.
+- Build UI primitives and layout blocks with Tailwind CSS and `shadcn/ui`; avoid ad-hoc inline style overrides when Tailwind utilities fit.
+- Use TanStack Query for server state: keep query keys structured and consistent, and explicitly handle loading/pending, error, and empty states on dashboard views.
+- Extract complex state or reusable logic into custom hooks as components grow.

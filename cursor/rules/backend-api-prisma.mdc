@@ -1,0 +1,13 @@
+---
+description: Backend route validation, service layer, and Prisma conventions
+globs:
+  - "apps/api/**/*.ts"
+  - "apps/server/**/*.ts"
+alwaysApply: false
+---
+
+# Backend API & Prisma Rules
+
+- Keep route handlers thin: validate incoming requests and query params with shared Zod schemas before running business logic or database queries.
+- Delegate business logic to service/domain modules rather than putting heavy logic directly inside route handlers.
+- Map Prisma models/queries to explicit DTOs or response shapes instead of leaking raw database internals across boundaries.

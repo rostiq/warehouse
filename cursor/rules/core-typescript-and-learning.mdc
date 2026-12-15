@@ -1,0 +1,15 @@
+---
+description: Strict TypeScript discipline, monorepo boundaries, and clear explanations for learning
+alwaysApply: true
+---
+
+# Core Engineering & TypeScript Rules
+
+- Keep clean monorepo separation between `apps/web` (frontend), `apps/api` or `apps/server` (backend), and `packages/shared` (shared Zod schemas, inferred types, constants). Do not duplicate data shapes across packages when they belong in `packages/shared`.
+- Always work under strict TypeScript (`"strict": true`). Avoid `any` unless there is a clear, unavoidable boundary with a brief comment explaining why; prefer `unknown` and explicit narrowing.
+- Use `interface` for extensible object/component contracts and `type` for unions, intersections, mapped types, and `z.infer<typeof ...>`.
+- Use discriminated unions for mutually exclusive states (request states, UI modes, filter variants) instead of loosely coupled boolean flags.
+- Narrow nullable or union values explicitly (`typeof`, `in`, type guards) rather than relying on non-null assertions (`!`).
+- Prefer clear, readable code over clever tricks or premature abstractions.
+- When introducing non-obvious TypeScript patterns (generics, utility types, discriminated unions, Zod refinements) or architectural decisions, briefly explain *why* that choice makes sense so I can learn and maintain it confidently.
+- Do not silently invent APIs, env variables, or database fields—ask or state assumptions clearly when something is unspecified.

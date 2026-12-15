@@ -1,0 +1,54 @@
+import cors from 'cors';
+import express, {
+  type Express,
+  type NextFunction,
+  type Request,
+  type Response,
+} from 'express';
+import { authRouter } from './routes/auth.routes.js';
+import { itemsRouter } from './routes/items.routes.js';
+import { locationsRouter } from './routes/locations.routes.js';
+import { stockMovesRouter } from './routes/stock-moves.routes.js';
+import { usersRouter } from './routes/users.routes.js';
+
+export function createApp(): Express {
+  const app = express();
+
+  const corsOrigin = process.env.CORS_ORIGIN ?? 'http://localhost:5173';
+  app.use(
+    cors({
+      origin: corsOrigin,
+      credentials: true,
+    }),
+  );
+
+  app.use(express.json());
+
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.status(200).json({ ok: true });
+  });
+
+  app.use('/api/auth', authRouter);
+  app.use('/api/users', usersRouter);
+  app.use('/api/locations', locationsRouter);
+  app.use('/api/items', itemsRouter);
+  app.use('/api/stock-moves', stockMovesRouter);
+
+  app.use((_req: Request, res: Response) => {
+    res.status(404).json({ error: 'Not found' });
+  });
+
+  app.use(
+    (err: unknown, _req: Request, res: Response, _next: NextFunction): void => {
+      if (err instanceof SyntaxError && 'body' in err) {
+        res.status(400).json({ error: 'Invalid JSON payload' });
+        return;
+      }
+
+      console.error('Unhandled API error:', err);
+      res.status(500).json({ error: 'Internal server error' });
+    },
+  );
+
+  return app;
+}

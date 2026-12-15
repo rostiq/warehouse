@@ -1,0 +1,12 @@
+---
+description: Schema-first Zod validation and shared TypeScript types across monorepo
+globs:
+  - "packages/shared/**/*.ts"
+alwaysApply: false
+---
+
+# Shared Zod Contracts
+
+- Define request payloads, query filters, and API response schemas with Zod in `packages/shared`.
+- Export inferred TypeScript types via `z.infer<typeof Schema>` alongside the schema.
+- Keep schemas reusable and explicit about optional/nullable fields and validation constraints.
