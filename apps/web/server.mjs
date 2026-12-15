@@ -1,4 +1,5 @@
-import { createServer } from 'node:http';
+import { createServer, request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 const distDir = resolve(fileURLToPath(new URL('./dist', import.meta.url)));
 const port = Number(process.env.PORT ?? 4173);
 const host = '0.0.0.0';
+const apiOrigin = process.env.API_ORIGIN ?? '';
 
 const contentTypes = {
   '.html': 'text/html; charset=utf-8',
@@ -44,7 +46,54 @@ async function sendFile(res, filePath) {
   res.end(body);
 }
 
+function proxyToApi(req, res) {
+  if (!apiOrigin) {
+    res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ error: 'API_ORIGIN is not configured' }));
+    return;
+  }
+
+  let target;
+  try {
+    target = new URL(req.url ?? '/', apiOrigin);
+  } catch {
+    res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ error: 'Invalid API_ORIGIN' }));
+    return;
+  }
+
+  const requestFn = target.protocol === 'https:' ? httpsRequest : httpRequest;
+  const proxyReq = requestFn(
+    {
+      protocol: target.protocol,
+      hostname: target.hostname,
+      port: target.port || (target.protocol === 'https:' ? 443 : 80),
+      method: req.method,
+      path: `${target.pathname}${target.search}`,
+      headers: { ...req.headers, host: target.host },
+    },
+    (proxyRes) => {
+      res.writeHead(proxyRes.statusCode ?? 502, proxyRes.headers);
+      proxyRes.pipe(res);
+    },
+  );
+
+  proxyReq.on('error', () => {
+    if (!res.headersSent) {
+      res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
+    }
+    res.end(JSON.stringify({ error: 'Bad gateway' }));
+  });
+
+  req.pipe(proxyReq);
+}
+
 const server = createServer(async (req, res) => {
+  if ((req.url ?? '').startsWith('/api')) {
+    proxyToApi(req, res);
+    return;
+  }
+
   const filePath = resolveFilePath(req.url ?? '/');
   if (!filePath) {
     res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });

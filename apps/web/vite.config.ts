@@ -5,6 +5,11 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  server: {
+    proxy: {
+      '/api': process.env.VITE_DEV_API_URL ?? 'http://localhost:3001',
+    },
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
