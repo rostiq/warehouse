@@ -4,8 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "build": "npm run build -w @warehouse/shared && npm run build -w @warehouse/api",
+    "build": "npm run build -w @warehouse/shared && npm run build -w @warehouse/api && npm run build -w @warehouse/web",
     "start": "npm run start -w @warehouse/api",
+    "start:web": "npm run start -w @warehouse/web",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "engines": {
