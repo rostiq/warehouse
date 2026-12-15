@@ -1,9 +1,5 @@
 import { useMemo, useState } from 'react';
-import {
-  CreateItemSchema,
-  type ItemWithRelationsDto,
-  type LocationDto,
-} from '@warehouse/shared';
+import type { ItemWithRelationsDto, LocationDto } from '@warehouse/shared';
 import {
   ArrowRightLeft,
   CornerDownRight,
@@ -12,6 +8,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { CreateItemModal } from '@/components/CreateItemModal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,13 +21,6 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
   Table,
   TableBody,
   TableCell,
@@ -38,9 +28,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { ApiError } from '@/lib/api-client';
 import { buildItemTree, flattenItemTree } from '@/lib/hierarchy';
-import { useCreateItemMutation } from '@/queries/warehouse-queries';
 
 interface ItemsPanelProps {
   items: readonly ItemWithRelationsDto[];
@@ -57,8 +45,6 @@ interface ItemsPanelProps {
   onSelectItemForMove: (item: ItemWithRelationsDto) => void;
 }
 
-const NO_PARENT_ITEM_SENTINEL = '__none__';
-
 export function ItemsPanel({
   items,
   allItemsForParentPicker,
@@ -73,81 +59,12 @@ export function ItemsPanel({
   onClearLocationFilter,
   onSelectItemForMove,
 }: ItemsPanelProps) {
-  const [showForm, setShowForm] = useState(false);
-  const [sku, setSku] = useState('');
-  const [name, setName] = useState('');
-  const [unit, setUnit] = useState('pcs');
-  const [quantity, setQuantity] = useState('0');
-  const [locationId, setLocationId] = useState<string>('');
-  const [parentItemId, setParentItemId] = useState<string>(
-    NO_PARENT_ITEM_SENTINEL,
-  );
-  const [formError, setFormError] = useState<string | null>(null);
-
-  const createMutation = useCreateItemMutation();
+  const [showModal, setShowModal] = useState(false);
 
   const nestedRows = useMemo(
     () => flattenItemTree(buildItemTree(items)),
     [items],
   );
-
-  const effectiveLocationId =
-    locationId || selectedLocation?.id || locations[0]?.id || '';
-
-  const locationLabelMap = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const loc of locations) {
-      map.set(loc.id, `${loc.code} — ${loc.name}`);
-    }
-    return map;
-  }, [locations]);
-
-  const itemLabelMap = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const item of allItemsForParentPicker) {
-      map.set(item.id, `${item.sku} — ${item.name}`);
-    }
-    return map;
-  }, [allItemsForParentPicker]);
-
-  function handleCreateItem(event: React.FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    setFormError(null);
-
-    const parsedQuantity = Number(quantity);
-    const parsed = CreateItemSchema.safeParse({
-      sku,
-      name,
-      unit,
-      quantity: parsedQuantity,
-      locationId: effectiveLocationId,
-      parentItemId:
-        parentItemId === NO_PARENT_ITEM_SENTINEL ? null : parentItemId,
-    });
-
-    if (!parsed.success) {
-      const firstIssue = parsed.error.issues[0];
-      setFormError(firstIssue?.message ?? 'Перевірте поля айтема');
-      return;
-    }
-
-    createMutation.mutate(parsed.data, {
-      onSuccess: () => {
-        setSku('');
-        setName('');
-        setQuantity('0');
-        setParentItemId(NO_PARENT_ITEM_SENTINEL);
-        setShowForm(false);
-      },
-      onError: (error: unknown) => {
-        if (error instanceof ApiError) {
-          setFormError(error.message);
-          return;
-        }
-        setFormError('Помилка створення айтема');
-      },
-    });
-  }
 
   return (
     <Card>
@@ -165,27 +82,12 @@ export function ItemsPanel({
           <CardAction>
             <Button
               type="button"
-              variant={showForm ? 'ghost' : 'outline'}
+              variant="outline"
               size="xs"
-              onClick={() => {
-                setShowForm((prev) => !prev);
-                setFormError(null);
-                if (!locationId && selectedLocation) {
-                  setLocationId(selectedLocation.id);
-                }
-              }}
+              onClick={() => setShowModal(true)}
             >
-              {showForm ? (
-                <>
-                  <X className="size-3" />
-                  Скасувати
-                </>
-              ) : (
-                <>
-                  <Plus className="size-3" />
-                  Айтем
-                </>
-              )}
+              <Plus className="size-3" />
+              Нова позиція
             </Button>
           </CardAction>
         ) : null}
@@ -215,166 +117,6 @@ export function ItemsPanel({
             </Button>
           ) : null}
         </div>
-
-        {canManage && showForm ? (
-          <form
-            onSubmit={handleCreateItem}
-            className="space-y-3 rounded-lg border bg-muted/30 p-3"
-          >
-            <p className="text-xs font-medium">Новий айтем</p>
-
-            <div className="grid gap-2 sm:grid-cols-4">
-              <div className="space-y-1">
-                <label
-                  htmlFor="item-sku"
-                  className="block text-[11px] text-muted-foreground"
-                >
-                  SKU
-                </label>
-                <Input
-                  id="item-sku"
-                  placeholder="UNIT-001"
-                  value={sku}
-                  onChange={(e) => setSku(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="space-y-1 sm:col-span-2">
-                <label
-                  htmlFor="item-name"
-                  className="block text-[11px] text-muted-foreground"
-                >
-                  Назва
-                </label>
-                <Input
-                  id="item-name"
-                  placeholder="Датчик температури"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <label
-                    htmlFor="item-qty"
-                    className="block text-[11px] text-muted-foreground"
-                  >
-                    К-сть
-                  </label>
-                  <Input
-                    id="item-qty"
-                    type="number"
-                    min="0"
-                    step="any"
-                    value={quantity}
-                    onChange={(e) => setQuantity(e.target.value)}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label
-                    htmlFor="item-unit"
-                    className="block text-[11px] text-muted-foreground"
-                  >
-                    Од.
-                  </label>
-                  <Input
-                    id="item-unit"
-                    placeholder="pcs"
-                    value={unit}
-                    onChange={(e) => setUnit(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="grid gap-2 sm:grid-cols-2">
-              <div className="space-y-1">
-                <label className="block text-[11px] text-muted-foreground">
-                  Локація
-                </label>
-                <Select
-                  value={effectiveLocationId}
-                  onValueChange={(value) => {
-                    if (value !== null) {
-                      setLocationId(value);
-                    }
-                  }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue>
-                      {(val: unknown) =>
-                        typeof val === 'string' && val.length > 0
-                          ? (locationLabelMap.get(val) ?? 'Оберіть локацію')
-                          : 'Оберіть локацію'
-                      }
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {locations.map((loc) => (
-                      <SelectItem key={loc.id} value={loc.id}>
-                        {loc.code} — {loc.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[11px] text-muted-foreground">
-                  Вкладено у (parentItemId)
-                </label>
-                <Select
-                  value={parentItemId}
-                  onValueChange={(value) => {
-                    setParentItemId(value ?? NO_PARENT_ITEM_SENTINEL);
-                  }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue>
-                      {(val: unknown) => {
-                        if (
-                          typeof val !== 'string' ||
-                          val === NO_PARENT_ITEM_SENTINEL
-                        ) {
-                          return 'Немає (верхній рівень)';
-                        }
-                        return itemLabelMap.get(val) ?? val;
-                      }}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NO_PARENT_ITEM_SENTINEL}>
-                      Немає (верхній рівень)
-                    </SelectItem>
-                    {allItemsForParentPicker.map((parent) => (
-                      <SelectItem key={parent.id} value={parent.id}>
-                        {parent.sku} — {parent.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {formError ? (
-              <p className="text-xs text-destructive">{formError}</p>
-            ) : null}
-
-            <Button
-              type="submit"
-              size="sm"
-              disabled={createMutation.isPending || locations.length === 0}
-            >
-              {createMutation.isPending ? 'Збереження...' : 'Створити айтем'}
-            </Button>
-          </form>
-        ) : null}
 
         {isLoading ? (
           <p className="py-8 text-center text-xs text-muted-foreground">
@@ -449,6 +191,16 @@ export function ItemsPanel({
           </Table>
         )}
       </CardContent>
+
+      {canManage ? (
+        <CreateItemModal
+          open={showModal}
+          onClose={() => setShowModal(false)}
+          locations={locations}
+          allItemsForParentPicker={allItemsForParentPicker}
+          defaultLocationId={selectedLocation?.id ?? null}
+        />
+      ) : null}
     </Card>
   );
 }
