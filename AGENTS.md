@@ -44,6 +44,13 @@ warehouse/
 └── package.json
 ```
 
+## Architecture & Code Organization
+
+- **Scalability & Extensibility**: Keep business/domain logic isolated from UI components and transport/API layers. Design services, hooks, and shared contracts (`@warehouse/shared`) so new features can be added without modifying unrelated modules or creating tight coupling.
+- **Maintainability**: Keep functions, React components, and route handlers small with a single clear responsibility, explicit TypeScript types/interfaces, and predictable data/state flow. Respect workspace boundaries between `packages/shared`, `apps/api`, and `apps/web`.
+- **File Organization & Navigation**: Group files by feature/domain or clear architectural role rather than dumping unrelated code into catch-all folders. Use consistent, descriptive naming for files, components, routes, schemas, and utilities, and keep entry points concise so both humans and agents can locate logic quickly.
+- **Change Guidelines**: Follow existing repository conventions, avoid duplicating logic across workspaces (move shared types/schemas/helpers into `@warehouse/shared` when reused), keep changes scoped to the task, and update `AGENTS.md` whenever new directory conventions or architectural patterns are introduced.
+
 ## Commands
 
 ```bash
