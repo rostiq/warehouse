@@ -204,9 +204,7 @@ export function LocationTreePanel({
           <FolderTree className="size-4 text-muted-foreground" />
           <CardTitle>Локації складу</CardTitle>
         </div>
-        <CardDescription>
-          Дерево: Склад → Стелаж → Комірка
-        </CardDescription>
+        <CardDescription>Дерево: Склад → Стелаж → Комірка</CardDescription>
         {canManage ? (
           <CardAction>
             <Button
@@ -324,7 +322,10 @@ export function LocationTreePanel({
                 <SelectTrigger className="w-full">
                   <SelectValue>
                     {(val: unknown) => {
-                      if (typeof val !== 'string' || val === NO_PARENT_SENTINEL) {
+                      if (
+                        typeof val !== 'string' ||
+                        val === NO_PARENT_SENTINEL
+                      ) {
                         return 'Без батьківської (корінь)';
                       }
                       return locationLabelMap.get(val) ?? val;

@@ -8,7 +8,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { CreateItemModal } from '@/components/CreateItemModal';
+import { CreateItemModal } from '../modals/CreateItemModal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {

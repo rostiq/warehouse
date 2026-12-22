@@ -1,6 +1,6 @@
-import { LoginView } from '@/components/LoginView';
+import { LoginPage } from '@/pages/login/LoginPage';
 import { Button } from '@/components/ui/button';
-import { WarehouseDashboard } from '@/components/WarehouseDashboard';
+import { WarehousePage } from '@/pages/warehouse/WarehousePage';
 import { ApiError } from '@/lib/api-client';
 import { useSessionQuery } from '@/queries/warehouse-queries';
 
@@ -39,10 +39,10 @@ function App() {
 
   const user = sessionQuery.data;
   if (!user) {
-    return <LoginView />;
+    return <LoginPage />;
   }
 
-  return <WarehouseDashboard user={user} />;
+  return <WarehousePage user={user} />;
 }
 
 export default App;
