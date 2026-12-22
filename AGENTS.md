@@ -86,7 +86,8 @@ CORS_ORIGIN="http://localhost:5173"
 - Use `interface` for extensible object/component contracts and `type` for unions, intersections, mapped types, and `z.infer`.
 - Use discriminated unions for mutually exclusive states instead of loosely related booleans.
 - Prefer readable code over clever tricks or premature abstractions.
-- When you introduce a non-obvious pattern (generics, utility types, discriminated unions, Zod refinements) or an architectural decision, add a short comment or note that explains *why*.
+- Do not leave explanatory comments in code. Make the code clear through names and structure. Explain non-obvious TypeScript patterns or architectural decisions in the PR description or chat instead.
+- Extract constants to a separate file instead of hard-coding values inside components or modules.
 
 ### Backend rules (`apps/api`)
 
@@ -98,8 +99,10 @@ CORS_ORIGIN="http://localhost:5173"
 ### Frontend rules (`apps/web`)
 
 - Functional components with explicit prop interfaces. Use PascalCase; file name matches the component.
+- Reuse existing components before creating new ones. Build reusable components instead of copy-pasting similar markup.
+- Put shared constants in `apps/web/src/lib/constants.ts` (or next to the feature if used in one place only).
 - Keep components free of raw fetch and database logic. Local UI state stays in components; server state lives in `queries/` and `services/`.
-- Build UI with Tailwind CSS and shadcn/ui primitives. Avoid inline style overrides when utility classes fit.
+- Use only Tailwind CSS and shadcn/ui primitives for styling. Do not add other UI or CSS libraries, custom CSS files, or inline style overrides.
 - Use TanStack Query with structured, consistent keys. Always handle pending, error, and empty states.
 - Extract complex state or reusable logic into custom hooks as components grow.
 - UI copy is Ukrainian.
