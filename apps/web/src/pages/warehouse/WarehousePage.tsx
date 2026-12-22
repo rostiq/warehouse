@@ -1,17 +1,11 @@
 import { useMemo, useState } from 'react';
 import type { ItemWithRelationsDto, UserDto } from '@warehouse/shared';
-import { ItemsPanel } from '@/features/items';
-import { LocationTreePanel } from '@/features/locations';
-import { StockMovesPanel } from '@/features/stock-moves';
+import { ItemsPanel, useItemsQuery } from '@/features/items';
+import { LocationTreePanel, useLocationsQuery } from '@/features/locations';
+import { StockMovesPanel, useStockMovesQuery } from '@/features/stock-moves';
 import { WarehouseLayout } from '@/layouts/warehouse/WarehouseLayout';
 import { ApiError } from '@/lib/api-client';
-import { canManageCatalog } from '@/lib/hierarchy';
-import {
-  useItemsQuery,
-  useLocationsQuery,
-  useStockMovesQuery,
-} from '@/queries/warehouse-queries';
-
+import { canManageCatalog } from '@/features/auth';
 interface WarehousePageProps {
   user: UserDto;
 }

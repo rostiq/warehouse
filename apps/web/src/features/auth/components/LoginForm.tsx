@@ -3,7 +3,7 @@ import { LoginSchema } from '@warehouse/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ApiError } from '@/lib/api-client';
-import { useLoginMutation } from '@/queries/warehouse-queries';
+import { useLoginMutation } from '../api/auth.queries';
 
 const SHOW_TEST_ACCOUNT =
   import.meta.env.DEV || import.meta.env.VITE_SHOW_TEST_ACCOUNT === 'true';

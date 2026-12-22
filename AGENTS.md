@@ -36,9 +36,7 @@ warehouse/
 │       │   ├── layouts/       # Page shells and navigation
 │       │   ├── features/      # auth, items, locations, stock-moves
 │       │   ├── components/    # Reusable UI primitives
-│       │   ├── queries/       # TanStack Query hooks and keys
-│       │   ├── services/      # API call functions
-│       │   ├── lib/           # api-client, hierarchy, utils
+│       │   ├── lib/           # API client, cache prefix, utils
 │       │   ├── styles/        # Global CSS
 │       │   └── main.tsx
 │       └── server.mjs         # Production static server + /api proxy
@@ -112,7 +110,7 @@ CORS_ORIGIN="http://localhost:5173"
 - Functional components with explicit prop interfaces. Use PascalCase; file name matches the component.
 - Reuse existing components before creating new ones. Build reusable components instead of copy-pasting similar markup.
 - Put shared constants in `apps/web/src/lib/constants.ts` (or next to the feature if used in one place only).
-- Keep components free of raw fetch and database logic. Local UI state stays in components; server state lives in `queries/` and `services/`.
+- Keep components free of raw fetch and database logic. Keep UI state in components or feature hooks and server state in TanStack Query.
 - Use only Tailwind CSS and shadcn/ui primitives for styling. Do not add other UI or CSS libraries, custom CSS files, or inline style overrides.
 - Use TanStack Query with structured, consistent keys. Always handle pending, error, and empty states.
 - Extract complex state or reusable logic into custom hooks as components grow.
@@ -122,6 +120,8 @@ CORS_ORIGIN="http://localhost:5173"
 
 - Keep startup and providers in `app/`. Compose features in `pages/<screen>/<Name>Page.tsx`. Keep page structure and navigation in `layouts/<layout>/`.
 - Start with the owning domain under `features/<domain>/`. For example, `items/components/ItemsPanel.tsx` opens `items/modals/CreateItemModal.tsx`. Add folders only when used.
+- Place HTTP calls in `features/<domain>/api/<domain>.api.ts` and query keys, hooks and invalidation in `<domain>.queries.ts`. Use the shared warehouse cache prefix so logout clears private data. After a stock move invalidate both movement history and all item filters.
+- Keep domain helpers in the feature's `lib/`. Reserve top-level `lib/` for infrastructure and domain-independent utilities.
 - Export only cross-module entry points from each feature's `index.ts`. Import from `@/features/items` outside the feature and use relative paths inside it to avoid circular imports.
 - Keep `components/ui/` for shadcn primitives and `components/common/` for reusable UI independent of features and pages.
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { UserDto } from '@warehouse/shared';
-import { useLogoutMutation } from '@/queries/warehouse-queries';
+import { useLogoutMutation } from '@/features/auth';
 import { WarehouseHeader } from './WarehouseHeader';
 
 interface WarehouseLayoutProps {
