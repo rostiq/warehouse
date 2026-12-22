@@ -13,12 +13,30 @@ import { Input } from '@/components/ui/input';
 import { ApiError } from '@/lib/api-client';
 import { useLoginMutation } from '@/queries/warehouse-queries';
 
+// Дані тестового акаунта з seed-скрипта (див. README).
+const TEST_ACCOUNT = {
+  email: 'admin@warehouse.local',
+  password: 'Admin12345!',
+};
+
 export function LoginView() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [useTestAccount, setUseTestAccount] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const loginMutation = useLoginMutation();
+
+  function handleTestAccountChange(checked: boolean): void {
+    setUseTestAccount(checked);
+    if (checked) {
+      setEmail(TEST_ACCOUNT.email);
+      setPassword(TEST_ACCOUNT.password);
+    } else {
+      setEmail('');
+      setPassword('');
+    }
+  }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -96,6 +114,20 @@ export function LoginView() {
                 required
               />
             </div>
+
+            <label
+              htmlFor="login-test-account"
+              className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground"
+            >
+              <input
+                id="login-test-account"
+                type="checkbox"
+                className="size-4 cursor-pointer rounded border-input accent-primary"
+                checked={useTestAccount}
+                onChange={(e) => handleTestAccountChange(e.target.checked)}
+              />
+              Тестовий аккаунт
+            </label>
 
             {formError ? (
               <div
