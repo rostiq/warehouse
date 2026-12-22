@@ -8,7 +8,7 @@ import type { CookieOptions } from 'express';
 import { UserRoleSchema, type UserRole } from '@warehouse/shared';
 
 export const SESSION_COOKIE_NAME = 'warehouse_session';
-export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
+export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 
 const SCRYPT_KEY_LENGTH = 64;
 const DEV_FALLBACK_SECRET =
@@ -38,10 +38,6 @@ function getSessionSecret(): string {
   return DEV_FALLBACK_SECRET;
 }
 
-/**
- * Hashes a plain-text password using Node's built-in scrypt with a random 16-byte salt.
- * Format: `<hexSalt>:<hexDerivedKey>`.
- */
 export function hashPassword(password: string): string {
   const salt = randomBytes(16).toString('hex');
   const derivedKey = scryptSync(password, salt, SCRYPT_KEY_LENGTH).toString(
@@ -50,10 +46,6 @@ export function hashPassword(password: string): string {
   return `${salt}:${derivedKey}`;
 }
 
-/**
- * Verifies a password against a stored `<hexSalt>:<hexDerivedKey>` hash
- * using constant-time comparison (`timingSafeEqual`).
- */
 export function verifyPassword(password: string, storedHash: string): boolean {
   const parts = storedHash.split(':');
   if (parts.length !== 2) {
@@ -75,9 +67,6 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   return timingSafeEqual(storedBuffer, derivedBuffer);
 }
 
-/**
- * Signs an HMAC-SHA256 session token (`<base64urlPayload>.<base64urlSignature>`).
- */
 export function signSessionToken(
   userId: string,
   role: UserRole,
@@ -107,10 +96,6 @@ function isSessionPayloadRecord(
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/**
- * Verifies token signature (timing-safe), payload structure, and expiration.
- * Returns `null` for any invalid, tampered, or expired token.
- */
 export function verifySessionToken(token: string): SessionPayload | null {
   const dotIndex = token.indexOf('.');
   if (dotIndex <= 0 || dotIndex === token.length - 1) {
@@ -178,9 +163,6 @@ export function verifySessionToken(token: string): SessionPayload | null {
   };
 }
 
-/**
- * Parses the HTTP `Cookie` header into a key/value map without external middleware.
- */
 export function parseCookies(
   cookieHeader: string | undefined,
 ): Record<string, string> {

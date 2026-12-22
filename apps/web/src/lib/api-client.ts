@@ -67,9 +67,6 @@ function extractApiError(
   return new ApiError(status, `HTTP ${status}`);
 }
 
-/**
- * Typed fetch wrapper that always includes httpOnly session cookies (`credentials: 'include'`).
- */
 export async function apiRequest<T>(
   path: string,
   init: RequestInit = {},

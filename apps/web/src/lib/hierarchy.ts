@@ -34,9 +34,6 @@ export function canManageCatalog(role: UserRole): boolean {
   return role === 'admin' || role === 'manager';
 }
 
-/**
- * Builds an ordered tree of locations (`warehouse -> rack -> bin`) via `parentId`.
- */
 export function buildLocationTree(
   locations: readonly LocationDto[],
 ): LocationTreeNode[] {
@@ -77,10 +74,6 @@ export function buildLocationTree(
   return attach(null, 0);
 }
 
-/**
- * Builds a nested item tree (`Палета -> Коробка -> Одиниця`) via `parentItemId`.
- * Items whose parent is absent from the filtered result promote cleanly to root level.
- */
 export function buildItemTree(
   items: readonly ItemWithRelationsDto[],
 ): ItemTreeNode[] {
@@ -123,9 +116,6 @@ export function buildItemTree(
   return attach(null, 0);
 }
 
-/**
- * Flattens an item tree into depth-annotated rows for rendering tables with indentation.
- */
 export function flattenItemTree(nodes: readonly ItemTreeNode[]): ItemTreeNode[] {
   const flat: ItemTreeNode[] = [];
   function walk(list: readonly ItemTreeNode[]): void {
