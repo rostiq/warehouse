@@ -61,9 +61,6 @@ export function toItemWithRelationsDto(
   };
 }
 
-/**
- * Walks the `parentItemId` chain upward to ensure there is no self-reference or cycle.
- */
 async function hasParentItemCycle(
   parentItemId: string,
   targetItemId?: string,
@@ -102,7 +99,6 @@ async function hasParentItemCycle(
     cursorId = ancestor.parentItemId;
   }
 
-  // Exceeding max depth guards against runaway/corrupted hierarchies.
   return true;
 }
 

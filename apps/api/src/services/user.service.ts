@@ -14,9 +14,6 @@ export type CreateUserResult =
   | { ok: true; user: UserDto }
   | { ok: false; reason: 'email_taken' };
 
-/**
- * Maps a Prisma User projection into a safe `UserDto` without `passwordHash`.
- */
 export function toUserDto(row: UserRowWithoutPassword): UserDto {
   return {
     id: row.id,

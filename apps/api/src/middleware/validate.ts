@@ -11,9 +11,6 @@ export type ValidationResult<T> =
       };
     };
 
-/**
- * Validates an unknown request payload against a shared Zod schema.
- */
 export function validateWithSchema<T>(
   schema: z.ZodType<T>,
   input: unknown,
