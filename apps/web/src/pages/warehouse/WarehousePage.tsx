@@ -1,11 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { ItemWithRelationsDto, UserDto } from '@warehouse/shared';
 import { ItemsPanel, useItemsQuery } from '@/features/items';
 import { LocationTreePanel, useLocationsQuery } from '@/features/locations';
-import { StockMovesPanel, useStockMovesQuery } from '@/features/stock-moves';
+import {
+  StockMovesPanel,
+  useStockMovesQuery,
+  useStockMoveForm,
+} from '@/features/stock-moves';
 import { WarehouseLayout } from '@/layouts/warehouse/WarehouseLayout';
 import { ApiError } from '@/lib/api-client';
 import { canManageCatalog } from '@/features/auth';
+
 interface WarehousePageProps {
   user: UserDto;
 }
@@ -25,10 +30,6 @@ export function WarehousePage({ user }: WarehousePageProps) {
     null,
   );
   const [search, setSearch] = useState('');
-  const [preselectedMoveItemId, setPreselectedMoveItemId] = useState<
-    string | null
-  >(null);
-
   const locationsQuery = useLocationsQuery(true);
   const allItemsQuery = useItemsQuery({}, true);
 
@@ -47,15 +48,14 @@ export function WarehousePage({ user }: WarehousePageProps) {
   const filteredItems = filteredItemsQuery.data ?? [];
   const stockMoves = stockMovesQuery.data ?? [];
 
-  const selectedLocation = useMemo(
-    () => locations.find((loc) => loc.id === selectedLocationId) ?? null,
-    [locations, selectedLocationId],
-  );
+  const selectedLocation =
+    locations.find((loc) => loc.id === selectedLocationId) ?? null;
+  const moveForm = useStockMoveForm({ items: allItems, locations });
 
   const canManage = canManageCatalog(user.role);
 
   function handleSelectItemForMove(item: ItemWithRelationsDto): void {
-    setPreselectedMoveItemId(item.id);
+    moveForm.handleSelectItem(item.id);
   }
 
   return (
@@ -88,13 +88,11 @@ export function WarehousePage({ user }: WarehousePageProps) {
       </div>
 
       <StockMovesPanel
-        items={allItems}
-        locations={locations}
+        form={moveForm}
         stockMoves={stockMoves}
         isLoading={stockMovesQuery.isPending}
         isError={stockMovesQuery.isError}
         errorMessage={getErrorMessage(stockMovesQuery.error)}
-        preselectedItemId={preselectedMoveItemId}
       />
     </WarehouseLayout>
   );

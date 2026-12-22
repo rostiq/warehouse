@@ -118,8 +118,9 @@ CORS_ORIGIN="http://localhost:5173"
 
 ### Frontend navigation (`apps/web/src`)
 
-- Keep startup and providers in `app/`. Compose features in `pages/<screen>/<Name>Page.tsx`. Keep page structure and navigation in `layouts/<layout>/`.
+- Mount React in `main.tsx` and keep app composition and providers in `app/`. Compose features in `pages/<screen>/<Name>Page.tsx`. Keep page structure and navigation in `layouts/<layout>/`.
 - Start with the owning domain under `features/<domain>/`. For example, `items/components/ItemsPanel.tsx` opens `items/modals/CreateItemModal.tsx`. Add folders only when used.
+- Keep form fields in `forms/` and complex state and submission logic in `hooks/use<Name>Form.ts`. Let the modal handle dismissal and the page coordinate selections across features.
 - Place HTTP calls in `features/<domain>/api/<domain>.api.ts` and query keys, hooks and invalidation in `<domain>.queries.ts`. Use the shared warehouse cache prefix so logout clears private data. After a stock move invalidate both movement history and all item filters.
 - Keep domain helpers in the feature's `lib/`. Reserve top-level `lib/` for infrastructure and domain-independent utilities.
 - Export only cross-module entry points from each feature's `index.ts`. Import from `@/features/items` outside the feature and use relative paths inside it to avoid circular imports.
