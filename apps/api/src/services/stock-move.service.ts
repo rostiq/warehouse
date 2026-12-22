@@ -171,25 +171,21 @@ export async function createStockMove(
     let nextLocationId: string;
 
     if (fromLocationId === null && toLocationId !== null) {
-      // Inbound receipt: increases quantity and places the item at `toLocationId`.
       nextQuantity = item.quantity + input.quantity;
       nextLocationId = toLocationId;
     } else if (fromLocationId !== null && toLocationId === null) {
-      // Outbound dispatch: subtracts quantity and forbids negative stock.
       nextQuantity = item.quantity - input.quantity;
       if (nextQuantity < 0) {
         return { ok: false, reason: 'insufficient_stock' };
       }
       nextLocationId = item.locationId;
     } else if (fromLocationId !== null && toLocationId !== null) {
-      // Internal transfer: ensures enough stock exists, then relocates to `toLocationId`.
       if (item.quantity - input.quantity < 0) {
         return { ok: false, reason: 'insufficient_stock' };
       }
       nextQuantity = item.quantity;
       nextLocationId = toLocationId;
     } else {
-      // Should be unreachable due to `CreateStockMoveSchema` refinement.
       return { ok: false, reason: 'to_location_not_found' };
     }
 

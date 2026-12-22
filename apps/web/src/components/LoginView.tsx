@@ -13,14 +13,9 @@ import { Input } from '@/components/ui/input';
 import { ApiError } from '@/lib/api-client';
 import { useLoginMutation } from '@/queries/warehouse-queries';
 
-// Чекбокс тестового акаунта показуємо лише в dev або коли явно увімкнено
-// через VITE_SHOW_TEST_ACCOUNT=true. Так пароль адміна не потрапляє на прод.
 const SHOW_TEST_ACCOUNT =
   import.meta.env.DEV || import.meta.env.VITE_SHOW_TEST_ACCOUNT === 'true';
 
-// Дані тестового акаунта з seed-скрипта (див. README).
-// У прод-збірці без VITE_SHOW_TEST_ACCOUNT константа стає null,
-// тому пароль не потрапляє в бандл.
 interface TestAccount {
   email: string;
   password: string;
@@ -48,7 +43,6 @@ export function LoginView() {
       setPassword(TEST_ACCOUNT.password);
       return;
     }
-    // Очищаємо поля лише якщо там досі дані тестового акаунта.
     if (email === TEST_ACCOUNT.email && password === TEST_ACCOUNT.password) {
       setEmail('');
       setPassword('');

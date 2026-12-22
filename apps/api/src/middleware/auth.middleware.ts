@@ -16,10 +16,6 @@ declare global {
   }
 }
 
-/**
- * Verifies the `warehouse_session` httpOnly cookie and loads the active user.
- * Responds with 401 if the session is missing, invalid, expired, or the user is inactive.
- */
 export const requireAuth: RequestHandler = async (
   req: Request,
   res: Response,
@@ -51,9 +47,6 @@ export const requireAuth: RequestHandler = async (
   next();
 };
 
-/**
- * Enforces role-based access control on top of `requireAuth`.
- */
 export function requireRole(
   ...allowedRoles: readonly UserRole[]
 ): RequestHandler {
