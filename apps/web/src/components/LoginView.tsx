@@ -13,12 +13,61 @@ import { Input } from '@/components/ui/input';
 import { ApiError } from '@/lib/api-client';
 import { useLoginMutation } from '@/queries/warehouse-queries';
 
+// Чекбокс тестового акаунта показуємо лише в dev або коли явно увімкнено
+// через VITE_SHOW_TEST_ACCOUNT=true. Так пароль адміна не потрапляє на прод.
+const SHOW_TEST_ACCOUNT =
+  import.meta.env.DEV || import.meta.env.VITE_SHOW_TEST_ACCOUNT === 'true';
+
+// Дані тестового акаунта з seed-скрипта (див. README).
+// У прод-збірці без VITE_SHOW_TEST_ACCOUNT константа стає null,
+// тому пароль не потрапляє в бандл.
+interface TestAccount {
+  email: string;
+  password: string;
+}
+
+const TEST_ACCOUNT: TestAccount | null = SHOW_TEST_ACCOUNT
+  ? { email: 'admin@warehouse.local', password: 'Admin12345!' }
+  : null;
+
 export function LoginView() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [useTestAccount, setUseTestAccount] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const loginMutation = useLoginMutation();
+
+  function handleTestAccountChange(checked: boolean): void {
+    if (!TEST_ACCOUNT) {
+      return;
+    }
+    setUseTestAccount(checked);
+    if (checked) {
+      setEmail(TEST_ACCOUNT.email);
+      setPassword(TEST_ACCOUNT.password);
+      return;
+    }
+    // Очищаємо поля лише якщо там досі дані тестового акаунта.
+    if (email === TEST_ACCOUNT.email && password === TEST_ACCOUNT.password) {
+      setEmail('');
+      setPassword('');
+    }
+  }
+
+  function handleEmailChange(value: string): void {
+    setEmail(value);
+    if (useTestAccount && TEST_ACCOUNT && value !== TEST_ACCOUNT.email) {
+      setUseTestAccount(false);
+    }
+  }
+
+  function handlePasswordChange(value: string): void {
+    setPassword(value);
+    if (useTestAccount && TEST_ACCOUNT && value !== TEST_ACCOUNT.password) {
+      setUseTestAccount(false);
+    }
+  }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -74,7 +123,7 @@ export function LoginView() {
                 autoComplete="email"
                 placeholder="admin@warehouse.local"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => handleEmailChange(e.target.value)}
                 required
               />
             </div>
@@ -92,10 +141,26 @@ export function LoginView() {
                 autoComplete="current-password"
                 placeholder="••••••••"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => handlePasswordChange(e.target.value)}
                 required
               />
             </div>
+
+            {SHOW_TEST_ACCOUNT ? (
+              <label
+                htmlFor="login-test-account"
+                className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground"
+              >
+                <input
+                  id="login-test-account"
+                  type="checkbox"
+                  className="size-4 cursor-pointer rounded border-input accent-primary"
+                  checked={useTestAccount}
+                  onChange={(e) => handleTestAccountChange(e.target.checked)}
+                />
+                Тестовий акаунт
+              </label>
+            ) : null}
 
             {formError ? (
               <div

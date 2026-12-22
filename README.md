@@ -32,3 +32,13 @@ npm run dev -w apps/api
 
 # 4. Start Web client
 npm run dev -w apps/web
+```
+
+## Release Process
+
+Production deploys only from the `production` branch. Merging into `main` does not deploy.
+
+1. Work in `feat/*` or `fix/*` and open a PR to `main`.
+2. Merge the PR into `main` (checked, not deployed).
+3. Release: open a PR `main` -> `production` and merge it. Northflank deploys both services.
+4. Rollback: revert the commit in `production`, or deploy a previous commit in the Northflank panel.

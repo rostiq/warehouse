@@ -1,52 +1,143 @@
----
-description: Backend route validation, service layer, and Prisma conventions
-globs:
-  - "apps/api/**/*.ts"
-  - "apps/server/**/*.ts"
-alwaysApply: false
----
+# Warehouse ERP — AGENTS.md
 
-# Backend API & Prisma Rules
+Development guide for AI agents working in this repository.
 
-- Keep route handlers thin: validate incoming requests and query params with shared Zod schemas before running business logic or database queries.
-- Delegate business logic to service/domain modules rather than putting heavy logic directly inside route handlers.
-- Map Prisma models/queries to explicit DTOs or response shapes instead of leaking raw database internals across boundaries.---
-description: Strict TypeScript discipline, monorepo boundaries, and clear explanations for learning
-alwaysApply: true
----
+## Project Overview
 
-# Core Engineering & TypeScript Rules
+Warehouse ERP is an Odoo-inspired Warehouse Management System (WMS). It runs as an npm-workspaces monorepo: an Express API, a React SPA dashboard, and a shared Zod contract package.
 
-- Keep clean monorepo separation between `apps/web` (frontend), `apps/api` or `apps/server` (backend), and `packages/shared` (shared Zod schemas, inferred types, constants). Do not duplicate data shapes across packages when they belong in `packages/shared`.
-- Always work under strict TypeScript (`"strict": true`). Avoid `any` unless there is a clear, unavoidable boundary with a brief comment explaining why; prefer `unknown` and explicit narrowing.
-- Use `interface` for extensible object/component contracts and `type` for unions, intersections, mapped types, and `z.infer<typeof ...>`.
-- Use discriminated unions for mutually exclusive states (request states, UI modes, filter variants) instead of loosely coupled boolean flags.
-- Narrow nullable or union values explicitly (`typeof`, `in`, type guards) rather than relying on non-null assertions (`!`).
-- Prefer clear, readable code over clever tricks or premature abstractions.
-- When introducing non-obvious TypeScript patterns (generics, utility types, discriminated unions, Zod refinements) or architectural decisions, briefly explain *why* that choice makes sense so I can learn and maintain it confidently.
-- Do not silently invent APIs, env variables, or database fields—ask or state assumptions clearly when something is unspecified.---
-description: React, Vite, Tailwind CSS, shadcn/ui, and TanStack Query rules for the dashboard
-globs:
-  - "apps/web/src/**/*.tsx"
-  - "apps/web/src/**/*.ts"
-alwaysApply: false
----
+## Tech Stack
 
-# Frontend Dashboard Rules
+- **Monorepo:** npm workspaces (`apps/*`, `packages/*`), Node.js >= 22
+- **Frontend (`apps/web`):** React 19, TypeScript (strict), Vite 8, Tailwind CSS 4, shadcn/ui (`@base-ui/react`), TanStack Query 5, lucide-react
+- **Backend (`apps/api`):** Express 5, TypeScript, Prisma 8 (`src/prisma/contract.prisma`), PostgreSQL (`pg`)
+- **Shared (`packages/shared`):** Zod 4 schemas and `z.infer` types
+- **Deployment:** Northflank (`europe-west`), production domain `https://reservoir.pp.ua`
 
-- Use functional components with explicit, clean prop types.
-- Keep UI components decoupled from raw API fetching and database details: presentation and local UI state live in components/widgets, while server data hooks live in dedicated query/service modules.
-- Build UI primitives and layout blocks with Tailwind CSS and `shadcn/ui`; avoid ad-hoc inline style overrides when Tailwind utilities fit.
-- Use TanStack Query for server state: keep query keys structured and consistent, and explicitly handle loading/pending, error, and empty states on dashboard views.
-- Extract complex state or reusable logic into custom hooks as components grow.---
-description: Schema-first Zod validation and shared TypeScript types across monorepo
-globs:
-  - "packages/shared/**/*.ts"
-alwaysApply: false
----
+## Project Structure
 
-# Shared Zod Contracts
+```
+warehouse/
+├── apps/
+│   ├── api/
+│   │   ├── src/
+│   │   │   ├── routes/        # Thin Express route handlers
+│   │   │   ├── services/      # Business logic / domain modules
+│   │   │   ├── middleware/    # Auth, Zod validation
+│   │   │   ├── prisma/        # contract.prisma, db client, seed
+│   │   │   ├── lib/           # crypto and helpers
+│   │   │   ├── app.ts
+│   │   │   └── index.ts
+│   │   └── prisma.config.ts
+│   └── web/
+│       ├── src/
+│       │   ├── components/    # Feature components + ui/ primitives
+│       │   ├── queries/       # TanStack Query hooks and keys
+│       │   ├── services/      # API call functions
+│       │   ├── lib/           # api-client, hierarchy, utils
+│       │   ├── App.tsx
+│       │   └── main.tsx
+│       └── server.mjs         # Production static server + /api proxy
+├── packages/
+│   └── shared/src/index.ts    # Shared Zod schemas, types, constants
+├── Procfile
+└── package.json
+```
 
-- Define request payloads, query filters, and API response schemas with Zod in `packages/shared`.
-- Export inferred TypeScript types via `z.infer<typeof Schema>` alongside the schema.
-- Keep schemas reusable and explicit about optional/nullable fields and validation constraints.
+## Commands
+
+```bash
+npm install                          # Install and link workspaces
+npm run build                        # Build shared -> api -> web
+npm run dev -w apps/api              # API on http://localhost:3001
+npm run dev -w apps/web              # Vite dev server
+npm run typecheck -w apps/web        # tsc --noEmit for web
+npm run typecheck -w apps/api        # tsc --noEmit for api
+npm run db:seed -w apps/api          # Seed test data
+npm exec -w apps/api -- prisma db migrate   # Apply DB migrations
+```
+
+Before finishing any change, run the smallest check that covers it: `npm run build` for cross-package edits, or the typecheck/build of the one workspace you touched.
+
+## Environment Setup
+
+`apps/api/.env` (see `apps/api/.env.example`, never commit real values):
+
+```env
+DATABASE_URL="postgresql://user:password@localhost:5432/warehouse?sslmode=require"
+SESSION_SECRET="replace-with-long-random-secret"
+CORS_ORIGIN="http://localhost:5173"
+```
+
+- Auth uses an `httpOnly` session cookie signed with HMAC-SHA256 (`SESSION_SECRET`). Passwords use `scrypt`.
+- The web dev server proxies `/api` to the API. In production `apps/web/server.mjs` serves `dist/`, does SPA fallback, and proxies `/api/*` to `API_ORIGIN`, so the cookie is first-party.
+
+## Development Guidelines
+
+### Monorepo boundaries
+
+- `packages/shared` owns request payloads, query filters, and response shapes as Zod schemas with inferred types. Do not duplicate a data shape in another package.
+- `apps/api` must not import web code; `apps/web` must not import API code.
+- Do not invent APIs, env variables, or database fields. Ask or state assumptions clearly.
+
+### TypeScript discipline
+
+- Strict mode everywhere. Avoid `any`; use `unknown` and narrow explicitly (`typeof`, `in`, type guards). No non-null assertions (`!`).
+- Use `interface` for extensible object/component contracts and `type` for unions, intersections, mapped types, and `z.infer`.
+- Use discriminated unions for mutually exclusive states instead of loosely related booleans.
+- Prefer readable code over clever tricks or premature abstractions.
+- When you introduce a non-obvious pattern (generics, utility types, discriminated unions, Zod refinements) or an architectural decision, add a short comment or note that explains *why*.
+
+### Backend rules (`apps/api`)
+
+- Keep route handlers thin: validate inputs and query params with shared Zod schemas (via `middleware/validate.ts`) before business logic.
+- Put business logic in `services/` modules.
+- Map Prisma models/queries to explicit DTOs; do not leak raw database records across the API boundary.
+- Use shared response schemas from `@warehouse/shared` with `z.infer`.
+
+### Frontend rules (`apps/web`)
+
+- Functional components with explicit prop interfaces. Use PascalCase; file name matches the component.
+- Keep components free of raw fetch and database logic. Local UI state stays in components; server state lives in `queries/` and `services/`.
+- Build UI with Tailwind CSS and shadcn/ui primitives. Avoid inline style overrides when utility classes fit.
+- Use TanStack Query with structured, consistent keys. Always handle pending, error, and empty states.
+- Extract complex state or reusable logic into custom hooks as components grow.
+- UI copy is Ukrainian.
+
+### Shared contracts (`packages/shared`)
+
+- Define schemas with Zod; export `z.infer<typeof Schema>` types next to them.
+- Be explicit about optional and nullable fields and validation limits.
+
+## Testing
+
+No test suite is configured yet (`npm test` is not implemented). Verify changes with the workspace build/typecheck and, for backend logic, a focused manual request against the local API.
+
+## Performance
+
+- Do not add memoization (`memo`, `useMemo`, `useCallback`) or code splitting by default. Add it only for a measured problem.
+- Keep Vite chunks reasonable; the build warns above 500 kB.
+
+## Git Strategy and Deployment
+
+Production deploys only from the `production` branch. Work in `feat/*` or `fix/*`, open a PR to `main`, and merge it. `main` is safe: it does not deploy.
+
+Release flow:
+
+1. Merge one or more PRs into `main`.
+2. Open a PR `main` -> `production` and merge it.
+3. Northflank deploys the new commit of `production` on both services (`warehouse`, `warehouse-web`) as combined services; CI+CD runs the root `npm run build`.
+4. Rollback: revert the commit in `production` (or deploy a previous commit in the Northflank panel).
+
+Rules:
+- Never commit directly to `main` or `production`; always use a PR.
+- Do not push, deploy, or change external services without the user's permission.
+- Env: `API_ORIGIN` on `warehouse-web`; `DATABASE_URL`, `SESSION_SECRET`, `CORS_ORIGIN` on `warehouse`.
+- Domain `reservoir.pp.ua` is managed in Cloudflare (DNS only, not proxied) and routed through the `http` (8080) port of `warehouse-web`.
+
+## Common Issues
+
+- **401 on production API:** check that `warehouse-web` proxies `/api` to `API_ORIGIN` and the cookie domain matches the front domain.
+- **Domain not opening for one user:** stale DNS cache after a Northflank LB change; flush DNS or wait for TTL expiry.
+- **Type errors across packages:** rebuild `@warehouse/shared` first, then run `npm run build`.
+- **Prisma contract errors:** run `npm exec -w apps/api -- prisma contract emit` before building the API.
