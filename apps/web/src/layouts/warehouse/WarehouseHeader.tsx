@@ -2,7 +2,7 @@ import type { UserDto, UserRole } from '@warehouse/shared';
 import { LogOut, ShieldCheck, Warehouse } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { USER_ROLE_LABELS } from '@/lib/hierarchy';
+import { USER_ROLE_LABELS } from '@/features/auth';
 
 interface WarehouseHeaderProps {
   user: UserDto;

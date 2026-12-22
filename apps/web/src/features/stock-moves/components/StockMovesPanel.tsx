@@ -32,7 +32,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { ApiError } from '@/lib/api-client';
-import { useCreateStockMoveMutation } from '@/queries/warehouse-queries';
+import { useCreateStockMoveMutation } from '../api/stock-moves.queries';
 
 type MoveMode = 'transfer' | 'receipt' | 'dispatch';
 

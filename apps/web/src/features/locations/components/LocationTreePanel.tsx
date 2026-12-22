@@ -38,8 +38,8 @@ import {
   buildLocationTree,
   LOCATION_TYPE_LABELS,
   type LocationTreeNode,
-} from '@/lib/hierarchy';
-import { useCreateLocationMutation } from '@/queries/warehouse-queries';
+} from '../lib/location-tree';
+import { useCreateLocationMutation } from '../api/locations.queries';
 
 interface LocationTreePanelProps {
   locations: readonly LocationDto[];

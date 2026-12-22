@@ -2,7 +2,7 @@ import { LoginPage } from '@/pages/login/LoginPage';
 import { Button } from '@/components/ui/button';
 import { WarehousePage } from '@/pages/warehouse/WarehousePage';
 import { ApiError } from '@/lib/api-client';
-import { useSessionQuery } from '@/queries/warehouse-queries';
+import { useSessionQuery } from '@/features/auth';
 
 function App() {
   const sessionQuery = useSessionQuery();

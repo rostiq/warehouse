@@ -28,7 +28,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { buildItemTree, flattenItemTree } from '@/lib/hierarchy';
+import { buildItemTree, flattenItemTree } from '../lib/item-tree';
 
 interface ItemsPanelProps {
   items: readonly ItemWithRelationsDto[];

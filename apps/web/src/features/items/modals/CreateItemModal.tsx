@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ApiError } from '@/lib/api-client';
-import { useCreateItemMutation } from '@/queries/warehouse-queries';
+import { useCreateItemMutation } from '../api/items.queries';
 
 interface CreateItemModalProps {
   open: boolean;
