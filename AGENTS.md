@@ -31,11 +31,15 @@ warehouse/
 │   │   └── prisma.config.ts
 │   └── web/
 │       ├── src/
-│       │   ├── components/    # Feature components + ui/ primitives
+│       │   ├── app/           # App.tsx, providers
+│       │   ├── pages/         # Login and warehouse screens
+│       │   ├── layouts/       # Page shells and navigation
+│       │   ├── features/      # auth, items, locations, stock-moves
+│       │   ├── components/    # Reusable UI primitives
 │       │   ├── queries/       # TanStack Query hooks and keys
 │       │   ├── services/      # API call functions
 │       │   ├── lib/           # api-client, hierarchy, utils
-│       │   ├── App.tsx
+│       │   ├── styles/        # Global CSS
 │       │   └── main.tsx
 │       └── server.mjs         # Production static server + /api proxy
 ├── packages/
@@ -113,6 +117,13 @@ CORS_ORIGIN="http://localhost:5173"
 - Use TanStack Query with structured, consistent keys. Always handle pending, error, and empty states.
 - Extract complex state or reusable logic into custom hooks as components grow.
 - UI copy is Ukrainian.
+
+### Frontend navigation (`apps/web/src`)
+
+- Keep startup and providers in `app/`. Compose features in `pages/<screen>/<Name>Page.tsx`. Keep page structure and navigation in `layouts/<layout>/`.
+- Start with the owning domain under `features/<domain>/`. For example, `items/components/ItemsPanel.tsx` opens `items/modals/CreateItemModal.tsx`. Add folders only when used.
+- Export only cross-module entry points from each feature's `index.ts`. Import from `@/features/items` outside the feature and use relative paths inside it to avoid circular imports.
+- Keep `components/ui/` for shadcn primitives and `components/common/` for reusable UI independent of features and pages.
 
 ### Shared contracts (`packages/shared`)
 

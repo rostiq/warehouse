@@ -106,7 +106,9 @@ export function StockMovesPanel({
   }, [locations]);
 
   const effectiveItemId = itemId || items[0]?.id || '';
-  const selectedItem = effectiveItemId ? itemMap.get(effectiveItemId) : undefined;
+  const selectedItem = effectiveItemId
+    ? itemMap.get(effectiveItemId)
+    : undefined;
 
   useEffect(() => {
     if (!preselectedItemId) {
@@ -400,9 +402,7 @@ export function StockMovesPanel({
 
               <Button
                 type="submit"
-                disabled={
-                  createMoveMutation.isPending || items.length === 0
-                }
+                disabled={createMoveMutation.isPending || items.length === 0}
               >
                 {createMoveMutation.isPending
                   ? 'Проведення...'
@@ -479,9 +479,7 @@ export function StockMovesPanel({
                     <TableCell>
                       <div className="flex items-center gap-1.5 text-xs">
                         <Badge variant="outline">
-                          {move.fromLocation
-                            ? move.fromLocation.code
-                            : 'Зовні'}
+                          {move.fromLocation ? move.fromLocation.code : 'Зовні'}
                         </Badge>
                         <ArrowRight className="size-3 text-muted-foreground" />
                         <Badge variant="secondary">
