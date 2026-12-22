@@ -53,7 +53,6 @@ npm run dev -w apps/api              # API on http://localhost:3001
 npm run dev -w apps/web              # Vite dev server
 npm run typecheck -w apps/web        # tsc --noEmit for web
 npm run typecheck -w apps/api        # tsc --noEmit for api
-npm run lint -w apps/web             # ESLint
 npm run db:seed -w apps/api          # Seed test data
 npm exec -w apps/api -- prisma db migrate   # Apply DB migrations
 ```
