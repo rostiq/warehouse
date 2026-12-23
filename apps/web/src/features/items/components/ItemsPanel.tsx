@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react';
 import type { ItemWithRelationsDto, LocationDto } from '@warehouse/shared';
 import {
   ArrowRightLeft,
-  CornerDownRight,
   History,
   Package,
   Plus,
@@ -12,7 +11,7 @@ import {
 } from 'lucide-react';
 import { StockMoveModal, StockMoveHistoryModal } from '@/features/stock-moves';
 import { CreateItemModal } from '../modals/CreateItemModal';
-import { Badge } from '@/components/ui/badge';
+import { ItemsTable } from './ItemsTable';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -22,14 +21,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import type { TableState } from '@/components/common/Table';
 import { buildItemTree, flattenItemTree } from '@/lib/hierarchy';
 
 type ActiveModal =
@@ -73,6 +65,12 @@ export function ItemsPanel({
     () => flattenItemTree(buildItemTree(items)),
     [items],
   );
+
+  const state: TableState | undefined = isLoading
+    ? { kind: 'loading', message: t.loadingItems }
+    : isError
+      ? { kind: 'error', message: errorMessage ?? t.itemsFailed }
+      : undefined;
 
   return (
     <Card>
@@ -151,81 +149,11 @@ export function ItemsPanel({
           ) : null}
         </div>
 
-        {isLoading ? (
-          <p className="py-8 text-center text-xs text-muted-foreground">
-            {t.loadingItems}
-          </p>
-        ) : isError ? (
-          <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
-            {errorMessage ?? t.itemsFailed}
-          </div>
-        ) : nestedRows.length === 0 ? (
-          <div className="rounded-lg border border-dashed py-8 text-center text-xs text-muted-foreground">
-            {t.noItems}
-          </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t.itemName}</TableHead>
-                <TableHead>SKU</TableHead>
-                <TableHead>{t.location}</TableHead>
-                <TableHead className="text-right">{t.onHand}</TableHead>
-                <TableHead className="text-right">{t.action}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {nestedRows.map(({ item, depth }) => (
-                <TableRow key={item.id}>
-                  <TableCell className="whitespace-normal">
-                    <div
-                      className="flex items-center gap-1.5"
-                      style={{ paddingLeft: `${depth * 18}px` }}
-                    >
-                      {depth > 0 ? (
-                        <CornerDownRight className="size-3.5 shrink-0 text-muted-foreground" />
-                      ) : null}
-                      <div>
-                        <p className="font-medium">{item.name}</p>
-                        {item.parentItem ? (
-                          <p className="text-[11px] text-muted-foreground">
-                            {t.inside} {item.parentItem.name} (
-                            {item.parentItem.sku})
-                          </p>
-                        ) : null}
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell className="font-mono text-xs">
-                    {item.sku}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline">
-                      {item.location.code} · {item.location.name}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right font-medium tabular-nums">
-                    {item.quantity} {item.unit}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      aria-haspopup="dialog"
-                      onClick={() =>
-                        setModal({ kind: 'move', itemId: item.id })
-                      }
-                    >
-                      <ArrowRightLeft className="size-3" />
-                      {t.move}
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
+        <ItemsTable
+          rows={nestedRows}
+          state={state}
+          onMove={(itemId) => setModal({ kind: 'move', itemId })}
+        />
       </CardContent>
 
       {canManage ? (

@@ -126,6 +126,7 @@ CORS_ORIGIN="http://localhost:5173"
 - Start with the owning domain under `features/<domain>/`. For example, `items/components/ItemsPanel.tsx` opens `items/modals/CreateItemModal.tsx`. Add folders only when used.
 - Export only cross-module entry points from each feature's `index.ts`. Import from `@/features/items` outside the feature and use relative paths inside it to avoid circular imports.
 - Keep `components/ui/` for shadcn primitives and `components/common/` for reusable UI independent of features and pages.
+- Use `Table` from `@/components/common/Table` for data tables. Supply stable column IDs and a `getRowKey` callback. Inline cells infer the row type from `rows`, or use `TableColumn<Row>` for extracted columns.
 
 ### Shared contracts (`packages/shared`)
 

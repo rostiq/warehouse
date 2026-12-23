@@ -5,14 +5,7 @@ import { Button } from '@/components/ui/button';
 import { getErrorMessage } from '@/i18n/errors';
 import { useLanguage } from '@/i18n/useLanguage';
 import { useStockMovesQuery } from '@/queries/warehouse-queries';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { Table, type TableState } from '@/components/common/Table';
 
 interface StockMoveHistoryModalProps {
   open: boolean;
@@ -40,6 +33,28 @@ export function StockMoveHistoryModal({
   const history = useStockMovesQuery(open);
   const stockMoves = history.data ?? [];
 
+  let state: TableState | undefined;
+  if (history.isPending) {
+    state = { kind: 'loading', message: t.loadingHistory };
+  } else if (history.isError) {
+    state = {
+      kind: 'error',
+      message: getErrorMessage(history.error, language) ?? t.historyFailed,
+      action: (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="mt-2"
+          disabled={history.isFetching}
+          onClick={() => void history.refetch()}
+        >
+          {t.retry}
+        </Button>
+      ),
+    };
+  }
+
   return (
     <FormDialog
       wide
@@ -50,86 +65,74 @@ export function StockMoveHistoryModal({
       description={t.latestFirst}
     >
       <div className="min-w-0">
-        {history.isPending ? (
-          <p
-            role="status"
-            className="py-8 text-center text-xs text-muted-foreground"
-          >
-            {t.loadingHistory}
-          </p>
-        ) : history.isError ? (
-          <div
-            role="alert"
-            className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"
-          >
-            <p>{getErrorMessage(history.error, language) ?? t.historyFailed}</p>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="mt-2"
-              disabled={history.isFetching}
-              onClick={() => void history.refetch()}
-            >
-              {t.retry}
-            </Button>
-          </div>
-        ) : stockMoves.length === 0 ? (
-          <div className="rounded-lg border border-dashed py-8 text-center text-xs text-muted-foreground">
-            {t.noMoves}
-          </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t.date}</TableHead>
-                <TableHead>{t.item}</TableHead>
-                <TableHead>{t.route}</TableHead>
-                <TableHead className="text-right">{t.quantity}</TableHead>
-                <TableHead>{t.performedBy}</TableHead>
-                <TableHead>{t.note}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {stockMoves.map((move) => (
-                <TableRow key={move.id}>
-                  <TableCell className="text-xs text-muted-foreground">
-                    {formatTimestamp(move.createdAt, language)}
-                  </TableCell>
-                  <TableCell>
-                    <p className="font-medium">{move.item.name}</p>
-                    <p className="font-mono text-[11px] text-muted-foreground">
-                      {move.item.sku}
-                    </p>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1.5 text-xs">
-                      <Badge variant="outline">
-                        {move.fromLocation ? move.fromLocation.code : t.outside}
-                      </Badge>
-                      <ArrowRight className="size-3 text-muted-foreground" />
-                      <Badge variant="secondary">
-                        {move.toLocation ? move.toLocation.code : t.outside}
-                      </Badge>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right font-medium tabular-nums">
-                    {move.quantity} {move.item.unit}
-                  </TableCell>
-                  <TableCell className="text-xs">
-                    <span className="font-medium">{move.performedBy.name}</span>{' '}
-                    <span className="text-muted-foreground">
-                      ({move.performedBy.role})
-                    </span>
-                  </TableCell>
-                  <TableCell className="max-w-xs truncate text-xs text-muted-foreground">
-                    {move.note ?? '—'}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
+        <Table
+          label={t.history}
+          rows={stockMoves}
+          getRowKey={(move) => move.id}
+          state={state}
+          emptyMessage={t.noMoves}
+          columns={[
+            {
+              id: 'date',
+              header: t.date,
+              cellClassName: 'text-xs text-muted-foreground',
+              cell: (move) => formatTimestamp(move.createdAt, language),
+            },
+            {
+              id: 'item',
+              header: t.item,
+              cell: (move) => (
+                <>
+                  <p className="font-medium">{move.item.name}</p>
+                  <p className="font-mono text-[11px] text-muted-foreground">
+                    {move.item.sku}
+                  </p>
+                </>
+              ),
+            },
+            {
+              id: 'route',
+              header: t.route,
+              cell: (move) => (
+                <div className="flex items-center gap-1.5 text-xs">
+                  <Badge variant="outline">
+                    {move.fromLocation ? move.fromLocation.code : t.outside}
+                  </Badge>
+                  <ArrowRight className="size-3 text-muted-foreground" />
+                  <Badge variant="secondary">
+                    {move.toLocation ? move.toLocation.code : t.outside}
+                  </Badge>
+                </div>
+              ),
+            },
+            {
+              id: 'quantity',
+              header: t.quantity,
+              align: 'right',
+              cellClassName: 'font-medium tabular-nums',
+              cell: (move) => `${move.quantity} ${move.item.unit}`,
+            },
+            {
+              id: 'performedBy',
+              header: t.performedBy,
+              cellClassName: 'text-xs',
+              cell: (move) => (
+                <>
+                  <span className="font-medium">{move.performedBy.name}</span>{' '}
+                  <span className="text-muted-foreground">
+                    ({move.performedBy.role})
+                  </span>
+                </>
+              ),
+            },
+            {
+              id: 'note',
+              header: t.note,
+              cellClassName: 'max-w-xs truncate text-xs text-muted-foreground',
+              cell: (move) => move.note ?? '—',
+            },
+          ]}
+        />
       </div>
     </FormDialog>
   );
