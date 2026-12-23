@@ -1,10 +1,5 @@
 import { useMemo, useState } from 'react';
-import {
-  CreateLocationSchema,
-  LOCATION_TYPES,
-  type LocationDto,
-  type LocationType,
-} from '@warehouse/shared';
+import { type LocationDto, type LocationType } from '@warehouse/shared';
 import {
   Archive,
   Box,
@@ -13,7 +8,6 @@ import {
   Layers,
   Plus,
   Warehouse,
-  X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -25,21 +19,12 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { ApiError } from '@/lib/api-client';
+import { CreateLocationModal } from '../modals/CreateLocationModal';
 import {
   buildLocationTree,
   LOCATION_TYPE_LABELS,
   type LocationTreeNode,
 } from '@/lib/hierarchy';
-import { useCreateLocationMutation } from '@/queries/warehouse-queries';
 
 interface LocationTreePanelProps {
   locations: readonly LocationDto[];
@@ -50,8 +35,6 @@ interface LocationTreePanelProps {
   canManage: boolean;
   onSelectLocation: (locationId: string | null) => void;
 }
-
-const NO_PARENT_SENTINEL = '__none__';
 
 function LocationTypeIcon({ type }: { type: LocationType }) {
   switch (type) {
@@ -145,57 +128,8 @@ export function LocationTreePanel({
   canManage,
   onSelectLocation,
 }: LocationTreePanelProps) {
-  const [showForm, setShowForm] = useState(false);
-  const [code, setCode] = useState('');
-  const [name, setName] = useState('');
-  const [type, setType] = useState<LocationType>('bin');
-  const [parentId, setParentId] = useState<string>(NO_PARENT_SENTINEL);
-  const [formError, setFormError] = useState<string | null>(null);
-
-  const createMutation = useCreateLocationMutation();
+  const [showModal, setShowModal] = useState(false);
   const tree = useMemo(() => buildLocationTree(locations), [locations]);
-
-  const locationLabelMap = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const loc of locations) {
-      map.set(loc.id, `${loc.code} — ${loc.name}`);
-    }
-    return map;
-  }, [locations]);
-
-  function handleCreateLocation(event: React.FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    setFormError(null);
-
-    const parsed = CreateLocationSchema.safeParse({
-      code,
-      name,
-      type,
-      parentId: parentId === NO_PARENT_SENTINEL ? null : parentId,
-    });
-
-    if (!parsed.success) {
-      const firstIssue = parsed.error.issues[0];
-      setFormError(firstIssue?.message ?? 'Перевірте поля локації');
-      return;
-    }
-
-    createMutation.mutate(parsed.data, {
-      onSuccess: (created) => {
-        setCode('');
-        setName('');
-        setShowForm(false);
-        onSelectLocation(created.id);
-      },
-      onError: (error: unknown) => {
-        if (error instanceof ApiError) {
-          setFormError(error.message);
-          return;
-        }
-        setFormError('Помилка створення локації');
-      },
-    });
-  }
 
   return (
     <Card className="h-fit">
@@ -209,157 +143,18 @@ export function LocationTreePanel({
           <CardAction>
             <Button
               type="button"
-              variant={showForm ? 'ghost' : 'outline'}
+              variant="outline"
               size="xs"
-              onClick={() => {
-                setShowForm((prev) => !prev);
-                setFormError(null);
-              }}
+              onClick={() => setShowModal(true)}
             >
-              {showForm ? (
-                <>
-                  <X className="size-3" />
-                  Скасувати
-                </>
-              ) : (
-                <>
-                  <Plus className="size-3" />
-                  Локація
-                </>
-              )}
+              <Plus className="size-3" />
+              Нова локація
             </Button>
           </CardAction>
         ) : null}
       </CardHeader>
 
       <CardContent className="space-y-4">
-        {canManage && showForm ? (
-          <form
-            onSubmit={handleCreateLocation}
-            className="space-y-3 rounded-lg border bg-muted/30 p-3"
-          >
-            <p className="text-xs font-medium">Нова локація</p>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <label
-                  htmlFor="loc-code"
-                  className="block text-[11px] text-muted-foreground"
-                >
-                  Код
-                </label>
-                <Input
-                  id="loc-code"
-                  placeholder="BIN-A2"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[11px] text-muted-foreground">
-                  Тип
-                </label>
-                <Select
-                  value={type}
-                  onValueChange={(value) => {
-                    if (
-                      value !== null &&
-                      LOCATION_TYPES.includes(value as LocationType)
-                    ) {
-                      setType(value as LocationType);
-                    }
-                  }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue>
-                      {(val: unknown) =>
-                        typeof val === 'string' &&
-                        LOCATION_TYPES.includes(val as LocationType)
-                          ? LOCATION_TYPE_LABELS[val as LocationType]
-                          : 'Тип'
-                      }
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {LOCATION_TYPES.map((locType) => (
-                      <SelectItem key={locType} value={locType}>
-                        {LOCATION_TYPE_LABELS[locType]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <label
-                htmlFor="loc-name"
-                className="block text-[11px] text-muted-foreground"
-              >
-                Назва
-              </label>
-              <Input
-                id="loc-name"
-                placeholder="Комірка A2"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="block text-[11px] text-muted-foreground">
-                Батьківська локація
-              </label>
-              <Select
-                value={parentId}
-                onValueChange={(value) => {
-                  setParentId(value ?? NO_PARENT_SENTINEL);
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue>
-                    {(val: unknown) => {
-                      if (
-                        typeof val !== 'string' ||
-                        val === NO_PARENT_SENTINEL
-                      ) {
-                        return 'Без батьківської (корінь)';
-                      }
-                      return locationLabelMap.get(val) ?? val;
-                    }}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NO_PARENT_SENTINEL}>
-                    Без батьківської (корінь)
-                  </SelectItem>
-                  {locations.map((loc) => (
-                    <SelectItem key={loc.id} value={loc.id}>
-                      {loc.code} — {loc.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {formError ? (
-              <p className="text-xs text-destructive">{formError}</p>
-            ) : null}
-
-            <Button
-              type="submit"
-              size="sm"
-              className="w-full"
-              disabled={createMutation.isPending}
-            >
-              {createMutation.isPending ? 'Збереження...' : 'Створити локацію'}
-            </Button>
-          </form>
-        ) : null}
-
         {isLoading ? (
           <p className="py-4 text-center text-xs text-muted-foreground">
             Завантаження локацій...
@@ -401,6 +196,15 @@ export function LocationTreePanel({
           </div>
         )}
       </CardContent>
+
+      {canManage ? (
+        <CreateLocationModal
+          open={showModal}
+          onClose={() => setShowModal(false)}
+          locations={locations}
+          onSelectLocation={onSelectLocation}
+        />
+      ) : null}
     </Card>
   );
 }
