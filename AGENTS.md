@@ -125,6 +125,7 @@ CORS_ORIGIN="http://localhost:5173"
 ### Frontend navigation (`apps/web/src`)
 
 - Keep startup and providers in `app/`. Compose features in `pages/<screen>/<Name>Page.tsx`. Keep page structure and navigation in `layouts/<layout>/`.
+- Keep `MainLayout` mounted in the authenticated branch of `App`. Switch pages inside its children so `MainHeader` retains state across navigation.
 - Start with the owning domain under `features/<domain>/`. For example, `items/components/ItemsPanel.tsx` opens `items/modals/CreateItemModal.tsx`. Add folders only when used.
 - Export only cross-module entry points from each feature's `index.ts`. Import from `@/features/items` outside the feature and use relative paths inside it to avoid circular imports.
 - Keep `components/ui/` for shadcn primitives and `components/common/` for reusable UI independent of features and pages.

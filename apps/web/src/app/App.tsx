@@ -1,6 +1,7 @@
 import { useLanguage } from '@/i18n/useLanguage';
 import { LoginPage } from '@/pages/login/LoginPage';
 import { Button } from '@/components/ui/button';
+import { MainLayout } from '@/layouts/main/MainLayout';
 import { WarehousePage } from '@/pages/warehouse/WarehousePage';
 import { getErrorMessage } from '@/i18n/errors';
 import { useSessionQuery } from '@/queries/warehouse-queries';
@@ -40,7 +41,11 @@ function App() {
     return <LoginPage />;
   }
 
-  return <WarehousePage user={user} />;
+  return (
+    <MainLayout user={user}>
+      <WarehousePage user={user} />
+    </MainLayout>
+  );
 }
 
 export default App;

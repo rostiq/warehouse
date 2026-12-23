@@ -4,17 +4,17 @@ import type { UserDto } from '@warehouse/shared';
 import { Warehouse } from 'lucide-react';
 import { AccountMenu } from './AccountMenu';
 
-interface WarehouseHeaderProps {
+interface MainHeaderProps {
   user: UserDto;
   isLoggingOut: boolean;
   onLogout: () => void;
 }
 
-export function WarehouseHeader({
+export function MainHeader({
   user,
   isLoggingOut,
   onLogout,
-}: WarehouseHeaderProps) {
+}: MainHeaderProps) {
   const { t } = useLanguage();
   return (
     <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
