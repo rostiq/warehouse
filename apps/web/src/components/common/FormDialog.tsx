@@ -18,6 +18,7 @@ interface FormDialogProps {
   title: string;
   description: string;
   children: ReactNode;
+  wide?: boolean;
 }
 
 export function FormDialog({
@@ -27,6 +28,7 @@ export function FormDialog({
   title,
   description,
   children,
+  wide = false,
 }: FormDialogProps) {
   const { t } = useLanguage();
   return (
@@ -40,7 +42,7 @@ export function FormDialog({
     >
       <DialogContent
         showCloseButton={false}
-        className="max-h-[90dvh] overflow-y-auto border bg-background p-5 shadow-lg ring-0 sm:max-w-lg"
+        className={`max-h-[90dvh] overflow-y-auto border bg-background p-5 shadow-lg ring-0 ${wide ? 'sm:max-w-5xl' : 'sm:max-w-lg'}`}
       >
         <DialogHeader className="flex-row items-start justify-between">
           <div>

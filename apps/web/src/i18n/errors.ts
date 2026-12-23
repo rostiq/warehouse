@@ -65,7 +65,7 @@ export function getErrorMessage(error: unknown, language: Language) {
 
 type FallbackKey = Extract<
   keyof Messages,
-  `check${string}` | `${string}Failed`
+  `check${string}` | `${string}Failed` | 'chooseLocation'
 >;
 
 type FormError =
