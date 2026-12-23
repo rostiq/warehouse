@@ -1,10 +1,11 @@
+import { useLanguage } from '@/i18n/useLanguage';
 import { useMemo, useState } from 'react';
 import type { ItemWithRelationsDto, UserDto } from '@warehouse/shared';
 import { ItemsPanel } from '@/features/items';
 import { LocationTreePanel } from '@/features/locations';
 import { StockMovesPanel } from '@/features/stock-moves';
 import { WarehouseLayout } from '@/layouts/warehouse/WarehouseLayout';
-import { ApiError } from '@/lib/api-client';
+import { getErrorMessage } from '@/i18n/errors';
 import { canManageCatalog } from '@/lib/hierarchy';
 import {
   useItemsQuery,
@@ -16,17 +17,8 @@ interface WarehousePageProps {
   user: UserDto;
 }
 
-function getErrorMessage(error: unknown): string | null {
-  if (!error) {
-    return null;
-  }
-  if (error instanceof ApiError || error instanceof Error) {
-    return error.message;
-  }
-  return 'Сталася невідома помилка';
-}
-
 export function WarehousePage({ user }: WarehousePageProps) {
+  const { language } = useLanguage();
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(
     null,
   );
@@ -71,7 +63,7 @@ export function WarehousePage({ user }: WarehousePageProps) {
           locations={locations}
           isLoading={locationsQuery.isPending}
           isError={locationsQuery.isError}
-          errorMessage={getErrorMessage(locationsQuery.error)}
+          errorMessage={getErrorMessage(locationsQuery.error, language)}
           selectedLocationId={selectedLocationId}
           canManage={canManage}
           onSelectLocation={setSelectedLocationId}
@@ -85,7 +77,7 @@ export function WarehousePage({ user }: WarehousePageProps) {
           search={search}
           isLoading={filteredItemsQuery.isPending}
           isError={filteredItemsQuery.isError}
-          errorMessage={getErrorMessage(filteredItemsQuery.error)}
+          errorMessage={getErrorMessage(filteredItemsQuery.error, language)}
           canManage={canManage}
           onSearchChange={setSearch}
           onClearLocationFilter={() => setSelectedLocationId(null)}
@@ -99,7 +91,7 @@ export function WarehousePage({ user }: WarehousePageProps) {
         stockMoves={stockMoves}
         isLoading={stockMovesQuery.isPending}
         isError={stockMovesQuery.isError}
-        errorMessage={getErrorMessage(stockMovesQuery.error)}
+        errorMessage={getErrorMessage(stockMovesQuery.error, language)}
         preselectedItemId={preselectedMoveItemId}
       />
     </WarehouseLayout>

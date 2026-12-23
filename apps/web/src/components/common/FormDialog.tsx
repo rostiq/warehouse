@@ -1,3 +1,4 @@
+import { useLanguage } from '@/i18n/useLanguage';
 import type { ReactNode } from 'react';
 import {
   Dialog,
@@ -27,6 +28,7 @@ export function FormDialog({
   description,
   children,
 }: FormDialogProps) {
+  const { t } = useLanguage();
   return (
     <Dialog
       open={open}
@@ -49,7 +51,7 @@ export function FormDialog({
           </div>
           <DialogClose
             render={<Button variant="ghost" size="icon-sm" />}
-            aria-label="Закрити"
+            aria-label={t.close}
             disabled={isPending}
           >
             <X className="size-4" />

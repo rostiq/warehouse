@@ -1,3 +1,4 @@
+import { useLanguage } from '@/i18n/useLanguage';
 import { useEffect, useMemo, useState } from 'react';
 import {
   CreateStockMoveSchema,
@@ -31,16 +32,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { ApiError } from '@/lib/api-client';
+import { useFormError } from '@/i18n/errors';
 import { useCreateStockMoveMutation } from '@/queries/warehouse-queries';
 
 type MoveMode = 'transfer' | 'receipt' | 'dispatch';
-
-const MOVE_MODE_LABELS: Record<MoveMode, string> = {
-  transfer: 'Переміщення',
-  receipt: 'Надходження',
-  dispatch: 'Відвантаження',
-};
 
 interface StockMovesPanelProps {
   items: readonly ItemWithRelationsDto[];
@@ -54,12 +49,12 @@ interface StockMovesPanelProps {
 
 const NO_LOCATION_SENTINEL = '__none__';
 
-function formatTimestamp(isoString: string): string {
+function formatTimestamp(isoString: string, language: string): string {
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) {
     return isoString;
   }
-  return date.toLocaleString('uk-UA', {
+  return date.toLocaleString(language, {
     day: '2-digit',
     month: '2-digit',
     hour: '2-digit',
@@ -76,6 +71,7 @@ export function StockMovesPanel({
   errorMessage,
   preselectedItemId,
 }: StockMovesPanelProps) {
+  const { t, language } = useLanguage();
   const [mode, setMode] = useState<MoveMode>('transfer');
   const [itemId, setItemId] = useState<string>('');
   const [fromLocationId, setFromLocationId] =
@@ -84,7 +80,7 @@ export function StockMovesPanel({
     useState<string>(NO_LOCATION_SENTINEL);
   const [quantity, setQuantity] = useState('1');
   const [note, setNote] = useState('');
-  const [formError, setFormError] = useState<string | null>(null);
+  const { formError, setFormError } = useFormError();
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const createMoveMutation = useCreateStockMoveMutation();
@@ -121,7 +117,7 @@ export function StockMovesPanel({
     }
     setFormError(null);
     setSuccessMessage(null);
-  }, [preselectedItemId, itemMap]);
+  }, [preselectedItemId, itemMap, setFormError]);
 
   function handleSelectItem(nextItemId: string): void {
     setItemId(nextItemId);
@@ -184,7 +180,7 @@ export function StockMovesPanel({
 
     if (!parsed.success) {
       const firstIssue = parsed.error.issues[0];
-      setFormError(firstIssue?.message ?? 'Перевірте параметри руху');
+      setFormError({ message: firstIssue?.message, fallback: 'checkMove' });
       return;
     }
 
@@ -193,18 +189,14 @@ export function StockMovesPanel({
         setNote('');
         setQuantity('1');
         setSuccessMessage(
-          `Проведено рух для ${created.item.sku} (${created.quantity} ${created.item.unit})`,
+          `${created.item.sku} (${created.quantity} ${created.item.unit})`,
         );
         if (created.toLocationId && mode !== 'receipt') {
           setFromLocationId(created.toLocationId);
         }
       },
       onError: (error: unknown) => {
-        if (error instanceof ApiError) {
-          setFormError(error.message);
-          return;
-        }
-        setFormError('Не вдалося провести рух запасів');
+        setFormError({ error, fallback: 'moveFailed' });
       },
     });
   }
@@ -222,10 +214,10 @@ export function StockMovesPanel({
         <CardHeader className="border-b">
           <div className="flex items-center gap-2">
             <ArrowRightLeft className="size-4 text-muted-foreground" />
-            <CardTitle>Проведення руху запасів (StockMove)</CardTitle>
+            <CardTitle>{t.stockMove}</CardTitle>
           </div>
           <CardDescription>
-            Надходження, відвантаження або переміщення між локаціями
+            {t.moveDescription}
           </CardDescription>
         </CardHeader>
 
@@ -239,7 +231,7 @@ export function StockMovesPanel({
                 variant={mode === moveMode ? 'default' : 'outline'}
                 onClick={() => handleChangeMode(moveMode)}
               >
-                {MOVE_MODE_LABELS[moveMode]}
+                {t[moveMode]}
               </Button>
             ))}
           </div>
@@ -248,7 +240,7 @@ export function StockMovesPanel({
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-1">
                 <label className="block text-[11px] text-muted-foreground">
-                  Айтем
+                  {t.item}
                 </label>
                 <Select
                   value={effectiveItemId}
@@ -262,12 +254,12 @@ export function StockMovesPanel({
                     <SelectValue>
                       {(val: unknown) => {
                         if (typeof val !== 'string') {
-                          return 'Оберіть айтем';
+                          return t.chooseItem;
                         }
                         const item = itemMap.get(val);
                         return item
                           ? `${item.sku} — ${item.name} (${item.quantity} ${item.unit})`
-                          : 'Оберіть айтем';
+                          : t.chooseItem;
                       }}
                     </SelectValue>
                   </SelectTrigger>
@@ -283,7 +275,7 @@ export function StockMovesPanel({
 
               <div className="space-y-1">
                 <label className="block text-[11px] text-muted-foreground">
-                  Звідки (fromLocationId)
+                  {t.source}
                 </label>
                 <Select
                   disabled={mode === 'receipt'}
@@ -296,13 +288,13 @@ export function StockMovesPanel({
                     <SelectValue>
                       {(val: unknown) => {
                         if (mode === 'receipt') {
-                          return 'Зовнішнє надходження';
+                          return t.externalReceipt;
                         }
                         if (
                           typeof val !== 'string' ||
                           val === NO_LOCATION_SENTINEL
                         ) {
-                          return 'Не вказано';
+                          return t.unspecified;
                         }
                         const loc = locationMap.get(val);
                         return loc ? `${loc.code} — ${loc.name}` : val;
@@ -311,7 +303,7 @@ export function StockMovesPanel({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={NO_LOCATION_SENTINEL}>
-                      Не вказано
+                      {t.unspecified}
                     </SelectItem>
                     {locations.map((loc) => (
                       <SelectItem key={loc.id} value={loc.id}>
@@ -324,7 +316,7 @@ export function StockMovesPanel({
 
               <div className="space-y-1">
                 <label className="block text-[11px] text-muted-foreground">
-                  Куди (toLocationId)
+                  {t.destination}
                 </label>
                 <Select
                   disabled={mode === 'dispatch'}
@@ -339,13 +331,13 @@ export function StockMovesPanel({
                     <SelectValue>
                       {(val: unknown) => {
                         if (mode === 'dispatch') {
-                          return 'Зовнішнє відвантаження';
+                          return t.externalDispatch;
                         }
                         if (
                           typeof val !== 'string' ||
                           val === NO_LOCATION_SENTINEL
                         ) {
-                          return 'Оберіть локацію';
+                          return t.chooseLocation;
                         }
                         const loc = locationMap.get(val);
                         return loc ? `${loc.code} — ${loc.name}` : val;
@@ -354,7 +346,7 @@ export function StockMovesPanel({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={NO_LOCATION_SENTINEL}>
-                      Не вказано
+                      {t.unspecified}
                     </SelectItem>
                     {locations.map((loc) => (
                       <SelectItem key={loc.id} value={loc.id}>
@@ -370,7 +362,7 @@ export function StockMovesPanel({
                   htmlFor="move-qty"
                   className="block text-[11px] text-muted-foreground"
                 >
-                  Кількість ({selectedItem?.unit ?? 'од.'})
+                  {t.quantity} ({selectedItem?.unit ?? t.units})
                 </label>
                 <Input
                   id="move-qty"
@@ -390,11 +382,11 @@ export function StockMovesPanel({
                   htmlFor="move-note"
                   className="block text-[11px] text-muted-foreground"
                 >
-                  Примітка (опційно)
+                  {t.optionalNote}
                 </label>
                 <Input
                   id="move-note"
-                  placeholder="Напр.: Переміщено у зону відбору"
+                  placeholder={t.noteExample}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                 />
@@ -405,8 +397,8 @@ export function StockMovesPanel({
                 disabled={createMoveMutation.isPending || items.length === 0}
               >
                 {createMoveMutation.isPending
-                  ? 'Проведення...'
-                  : 'Провести рух'}
+                  ? t.posting
+                  : t.postMove}
               </Button>
             </div>
 
@@ -421,7 +413,7 @@ export function StockMovesPanel({
 
             {successMessage ? (
               <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-400">
-                {successMessage}
+                {t.movePosted} {successMessage}
               </div>
             ) : null}
           </form>
@@ -432,43 +424,43 @@ export function StockMovesPanel({
         <CardHeader className="border-b">
           <div className="flex items-center gap-2">
             <History className="size-4 text-muted-foreground" />
-            <CardTitle>Журнал рухів запасів</CardTitle>
+            <CardTitle>{t.history}</CardTitle>
           </div>
           <CardDescription>
-            Останні операції у зворотному хронологічному порядку
+            {t.latestFirst}
           </CardDescription>
         </CardHeader>
 
         <CardContent>
           {isLoading ? (
             <p className="py-8 text-center text-xs text-muted-foreground">
-              Завантаження журналу рухів...
+              {t.loadingHistory}
             </p>
           ) : isError ? (
             <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
-              {errorMessage ?? 'Не вдалося завантажити журнал рухів'}
+              {errorMessage ?? t.historyFailed}
             </div>
           ) : stockMoves.length === 0 ? (
             <div className="rounded-lg border border-dashed py-8 text-center text-xs text-muted-foreground">
-              Рухів товару ще немає
+              {t.noMoves}
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Дата</TableHead>
-                  <TableHead>Айтем</TableHead>
-                  <TableHead>Маршрут</TableHead>
-                  <TableHead className="text-right">Кількість</TableHead>
-                  <TableHead>Виконав</TableHead>
-                  <TableHead>Примітка</TableHead>
+                  <TableHead>{t.date}</TableHead>
+                  <TableHead>{t.item}</TableHead>
+                  <TableHead>{t.route}</TableHead>
+                  <TableHead className="text-right">{t.quantity}</TableHead>
+                  <TableHead>{t.performedBy}</TableHead>
+                  <TableHead>{t.note}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {stockMoves.map((move) => (
                   <TableRow key={move.id}>
                     <TableCell className="text-xs text-muted-foreground">
-                      {formatTimestamp(move.createdAt)}
+                      {formatTimestamp(move.createdAt, language)}
                     </TableCell>
                     <TableCell>
                       <p className="font-medium">{move.item.name}</p>
@@ -479,11 +471,11 @@ export function StockMovesPanel({
                     <TableCell>
                       <div className="flex items-center gap-1.5 text-xs">
                         <Badge variant="outline">
-                          {move.fromLocation ? move.fromLocation.code : 'Зовні'}
+                          {move.fromLocation ? move.fromLocation.code : t.outside}
                         </Badge>
                         <ArrowRight className="size-3 text-muted-foreground" />
                         <Badge variant="secondary">
-                          {move.toLocation ? move.toLocation.code : 'Зовні'}
+                          {move.toLocation ? move.toLocation.code : t.outside}
                         </Badge>
                       </div>
                     </TableCell>

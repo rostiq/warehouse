@@ -1,3 +1,4 @@
+import { useLanguage } from '@/i18n/useLanguage';
 import {
   LOCATION_TYPES,
   type LocationDto,
@@ -12,7 +13,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { LOCATION_TYPE_LABELS } from '@/lib/hierarchy';
 import {
   NO_PARENT_SENTINEL,
   type useLocationForm,
@@ -24,6 +24,7 @@ interface LocationFormProps {
 }
 
 export function LocationForm({ locations, form }: LocationFormProps) {
+  const { t } = useLanguage();
   const {
     code,
     setCode,
@@ -46,7 +47,7 @@ export function LocationForm({ locations, form }: LocationFormProps) {
             htmlFor="loc-code"
             className="block text-[11px] text-muted-foreground"
           >
-            Код
+            {t.code}
           </label>
           <Input
             id="loc-code"
@@ -62,7 +63,7 @@ export function LocationForm({ locations, form }: LocationFormProps) {
             htmlFor="loc-type"
             className="block text-[11px] text-muted-foreground"
           >
-            Тип
+            {t.type}
           </label>
           <Select
             value={type}
@@ -80,15 +81,15 @@ export function LocationForm({ locations, form }: LocationFormProps) {
                 {(val: unknown) =>
                   typeof val === 'string' &&
                   LOCATION_TYPES.includes(val as LocationType)
-                    ? LOCATION_TYPE_LABELS[val as LocationType]
-                    : 'Тип'
+                    ? t.locationTypes[val as LocationType]
+                    : t.type
                 }
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {LOCATION_TYPES.map((locType) => (
                 <SelectItem key={locType} value={locType}>
-                  {LOCATION_TYPE_LABELS[locType]}
+                  {t.locationTypes[locType]}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -101,11 +102,11 @@ export function LocationForm({ locations, form }: LocationFormProps) {
           htmlFor="loc-name"
           className="block text-[11px] text-muted-foreground"
         >
-          Назва
+          {t.name}
         </label>
         <Input
           id="loc-name"
-          placeholder="Комірка A2"
+          placeholder={t.binExample}
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
@@ -117,7 +118,7 @@ export function LocationForm({ locations, form }: LocationFormProps) {
           htmlFor="loc-parent"
           className="block text-[11px] text-muted-foreground"
         >
-          Батьківська локація
+          {t.parentLocation}
         </label>
         <Select
           value={parentId}
@@ -129,7 +130,7 @@ export function LocationForm({ locations, form }: LocationFormProps) {
             <SelectValue>
               {(val: unknown) => {
                 if (typeof val !== 'string' || val === NO_PARENT_SENTINEL) {
-                  return 'Без батьківської (корінь)';
+                  return t.root;
                 }
                 return locationLabelMap.get(val) ?? val;
               }}
@@ -137,7 +138,7 @@ export function LocationForm({ locations, form }: LocationFormProps) {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={NO_PARENT_SENTINEL}>
-              Без батьківської (корінь)
+              {t.root}
             </SelectItem>
             {locations.map((loc) => (
               <SelectItem key={loc.id} value={loc.id}>
@@ -154,7 +155,7 @@ export function LocationForm({ locations, form }: LocationFormProps) {
         </p>
       ) : null}
 
-      <FormDialogActions isPending={isPending} submitLabel="Створити локацію" />
+      <FormDialogActions isPending={isPending} submitLabel={t.createLocation} />
     </form>
   );
 }

@@ -1,3 +1,4 @@
+import { useLanguage } from '@/i18n/useLanguage';
 import type { UserDto } from '@warehouse/shared';
 import { LogOut } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -31,6 +32,7 @@ export function AccountMenu({
   isLoggingOut,
   onLogout,
 }: AccountMenuProps) {
+  const { t } = useLanguage();
   const name = user.name.trim();
   const initials = getInitials(name, user.email);
   const avatar = (
@@ -46,7 +48,7 @@ export function AccountMenu({
     <Popover>
       <PopoverTrigger
         type="button"
-        aria-label={`Обліковий запис — ${name || user.email}`}
+        aria-label={`${t.account} — ${name || user.email}`}
         aria-haspopup="dialog"
         className="shrink-0 rounded-full outline-none transition-shadow hover:ring-4 hover:ring-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 aria-expanded:ring-4 aria-expanded:ring-muted"
       >
@@ -80,7 +82,7 @@ export function AccountMenu({
           disabled={isLoggingOut}
         >
           <LogOut aria-hidden="true" />
-          {isLoggingOut ? 'Вихід...' : 'Вийти'}
+          {isLoggingOut ? t.signingOut : t.signOut}
         </Button>
       </PopoverContent>
     </Popover>
