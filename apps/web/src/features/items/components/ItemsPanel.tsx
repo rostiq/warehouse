@@ -1,5 +1,5 @@
 import { useLanguage } from '@/i18n/useLanguage';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { ItemWithRelationsDto, LocationDto } from '@warehouse/shared';
 import {
   ArrowRightLeft,
@@ -56,6 +56,10 @@ export function ItemsPanel({
 }: ItemsPanelProps) {
   const { t } = useLanguage();
   const [modal, setModal] = useState<ActiveModal | null>(null);
+
+  const openMove = useCallback((itemId: string) => {
+    setModal({ kind: 'move', itemId });
+  }, []);
 
   function closeModal() {
     setModal(null);
@@ -149,11 +153,7 @@ export function ItemsPanel({
           ) : null}
         </div>
 
-        <ItemsTable
-          rows={nestedRows}
-          state={state}
-          onMove={(itemId) => setModal({ kind: 'move', itemId })}
-        />
+        <ItemsTable rows={nestedRows} state={state} onMove={openMove} />
       </CardContent>
 
       {canManage ? (
