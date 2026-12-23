@@ -4,17 +4,18 @@ import type { ItemWithRelationsDto, LocationDto } from '@warehouse/shared';
 import {
   ArrowRightLeft,
   CornerDownRight,
+  History,
   Package,
   Plus,
   Search,
   X,
 } from 'lucide-react';
+import { StockMoveModal, StockMoveHistoryModal } from '@/features/stock-moves';
 import { CreateItemModal } from '../modals/CreateItemModal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -31,6 +32,9 @@ import {
 } from '@/components/ui/table';
 import { buildItemTree, flattenItemTree } from '@/lib/hierarchy';
 
+type ActiveModal =
+  { kind: 'item' } | { kind: 'move'; itemId?: string } | { kind: 'history' };
+
 interface ItemsPanelProps {
   items: readonly ItemWithRelationsDto[];
   allItemsForParentPicker: readonly ItemWithRelationsDto[];
@@ -43,7 +47,6 @@ interface ItemsPanelProps {
   canManage: boolean;
   onSearchChange: (value: string) => void;
   onClearLocationFilter: () => void;
-  onSelectItemForMove: (item: ItemWithRelationsDto) => void;
 }
 
 export function ItemsPanel({
@@ -58,10 +61,13 @@ export function ItemsPanel({
   canManage,
   onSearchChange,
   onClearLocationFilter,
-  onSelectItemForMove,
 }: ItemsPanelProps) {
   const { t } = useLanguage();
-  const [showModal, setShowModal] = useState(false);
+  const [modal, setModal] = useState<ActiveModal | null>(null);
+
+  function closeModal() {
+    setModal(null);
+  }
 
   const nestedRows = useMemo(
     () => flattenItemTree(buildItemTree(items)),
@@ -70,29 +76,54 @@ export function ItemsPanel({
 
   return (
     <Card>
-      <CardHeader className="border-b">
-        <div className="flex items-center gap-2">
-          <Package className="size-4 text-muted-foreground" />
-          <CardTitle>{t.items}</CardTitle>
+      <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b">
+        <div className="min-w-0 flex-1 basis-60 space-y-1 wrap-anywhere">
+          <div className="flex items-center gap-2">
+            <Package className="size-4 text-muted-foreground" />
+            <CardTitle>{t.items}</CardTitle>
+          </div>
+          <CardDescription>
+            {selectedLocation
+              ? `${t.location}: ${selectedLocation.code} — ${selectedLocation.name}`
+              : t.itemHierarchy}
+          </CardDescription>
         </div>
-        <CardDescription>
-          {selectedLocation
-            ? `${t.location}: ${selectedLocation.code} — ${selectedLocation.name}`
-            : t.itemHierarchy}
-        </CardDescription>
-        {canManage ? (
-          <CardAction>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label={t.stockMove}
+            aria-haspopup="dialog"
+            onClick={() => setModal({ kind: 'move' })}
+          >
+            <ArrowRightLeft aria-hidden="true" />
+            {t.stockMove}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label={t.history}
+            aria-haspopup="dialog"
+            onClick={() => setModal({ kind: 'history' })}
+          >
+            <History aria-hidden="true" />
+            {t.history}
+          </Button>
+          {canManage ? (
             <Button
               type="button"
               variant="outline"
-              size="xs"
-              onClick={() => setShowModal(true)}
+              size="sm"
+              aria-haspopup="dialog"
+              onClick={() => setModal({ kind: 'item' })}
             >
               <Plus className="size-3" />
               {t.newItem}
             </Button>
-          </CardAction>
-        ) : null}
+          ) : null}
+        </div>
       </CardHeader>
 
       <CardContent className="space-y-4">
@@ -181,7 +212,10 @@ export function ItemsPanel({
                       type="button"
                       variant="ghost"
                       size="xs"
-                      onClick={() => onSelectItemForMove(item)}
+                      aria-haspopup="dialog"
+                      onClick={() =>
+                        setModal({ kind: 'move', itemId: item.id })
+                      }
                     >
                       <ArrowRightLeft className="size-3" />
                       {t.move}
@@ -196,13 +230,22 @@ export function ItemsPanel({
 
       {canManage ? (
         <CreateItemModal
-          open={showModal}
-          onClose={() => setShowModal(false)}
+          open={modal?.kind === 'item'}
+          onClose={closeModal}
           locations={locations}
           allItemsForParentPicker={allItemsForParentPicker}
           defaultLocationId={selectedLocation?.id ?? null}
         />
       ) : null}
+      <StockMoveModal
+        open={modal?.kind === 'move'}
+        initialItemId={modal?.kind === 'move' ? modal.itemId : undefined}
+        onClose={closeModal}
+      />
+      <StockMoveHistoryModal
+        open={modal?.kind === 'history'}
+        onClose={closeModal}
+      />
     </Card>
   );
 }
