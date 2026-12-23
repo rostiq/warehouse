@@ -1,5 +1,12 @@
 import type { ReactNode } from 'react';
-import { Dialog } from '@base-ui/react/dialog';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -21,7 +28,7 @@ export function FormDialog({
   children,
 }: FormDialogProps) {
   return (
-    <Dialog.Root
+    <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
         if (!nextOpen && !isPending) {
@@ -29,29 +36,27 @@ export function FormDialog({
         }
       }}
     >
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border bg-background p-5 shadow-lg outline-none">
-          <div className="mb-4 flex items-start justify-between gap-2">
-            <div>
-              <Dialog.Title className="text-sm font-semibold">
-                {title}
-              </Dialog.Title>
-              <Dialog.Description className="text-xs text-muted-foreground">
-                {description}
-              </Dialog.Description>
-            </div>
-            <Dialog.Close
-              render={<Button variant="ghost" size="icon-sm" />}
-              aria-label="Закрити"
-              disabled={isPending}
-            >
-              <X className="size-4" />
-            </Dialog.Close>
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-[90dvh] overflow-y-auto border bg-background p-5 shadow-lg ring-0 sm:max-w-lg"
+      >
+        <DialogHeader className="flex-row items-start justify-between">
+          <div>
+            <DialogTitle className="text-sm font-semibold">{title}</DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              {description}
+            </DialogDescription>
           </div>
-          {children}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+          <DialogClose
+            render={<Button variant="ghost" size="icon-sm" />}
+            aria-label="Закрити"
+            disabled={isPending}
+          >
+            <X className="size-4" />
+          </DialogClose>
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
   );
 }
