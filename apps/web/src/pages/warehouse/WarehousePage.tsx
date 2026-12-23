@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react';
 import type { UserDto } from '@warehouse/shared';
 import { ItemsPanel } from '@/features/items';
 import { LocationTreePanel } from '@/features/locations';
-import { WarehouseLayout } from '@/layouts/warehouse/WarehouseLayout';
 import { getErrorMessage } from '@/i18n/errors';
 import { canManageCatalog } from '@/lib/hierarchy';
 import { useItemsQuery, useLocationsQuery } from '@/queries/warehouse-queries';
@@ -43,32 +42,30 @@ export function WarehousePage({ user }: WarehousePageProps) {
   const canManage = canManageCatalog(user.role);
 
   return (
-    <WarehouseLayout user={user}>
-      <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
-        <LocationTreePanel
-          locations={locations}
-          isLoading={locationsQuery.isPending}
-          isError={locationsQuery.isError}
-          errorMessage={getErrorMessage(locationsQuery.error, language)}
-          selectedLocationId={selectedLocationId}
-          canManage={canManage}
-          onSelectLocation={setSelectedLocationId}
-        />
+    <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+      <LocationTreePanel
+        locations={locations}
+        isLoading={locationsQuery.isPending}
+        isError={locationsQuery.isError}
+        errorMessage={getErrorMessage(locationsQuery.error, language)}
+        selectedLocationId={selectedLocationId}
+        canManage={canManage}
+        onSelectLocation={setSelectedLocationId}
+      />
 
-        <ItemsPanel
-          items={filteredItems}
-          allItemsForParentPicker={allItems}
-          locations={locations}
-          selectedLocation={selectedLocation}
-          search={search}
-          isLoading={filteredItemsQuery.isPending}
-          isError={filteredItemsQuery.isError}
-          errorMessage={getErrorMessage(filteredItemsQuery.error, language)}
-          canManage={canManage}
-          onSearchChange={setSearch}
-          onClearLocationFilter={() => setSelectedLocationId(null)}
-        />
-      </div>
-    </WarehouseLayout>
+      <ItemsPanel
+        items={filteredItems}
+        allItemsForParentPicker={allItems}
+        locations={locations}
+        selectedLocation={selectedLocation}
+        search={search}
+        isLoading={filteredItemsQuery.isPending}
+        isError={filteredItemsQuery.isError}
+        errorMessage={getErrorMessage(filteredItemsQuery.error, language)}
+        canManage={canManage}
+        onSearchChange={setSearch}
+        onClearLocationFilter={() => setSelectedLocationId(null)}
+      />
+    </div>
   );
 }

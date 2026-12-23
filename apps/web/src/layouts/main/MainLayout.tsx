@@ -1,19 +1,19 @@
 import type { ReactNode } from 'react';
 import type { UserDto } from '@warehouse/shared';
 import { useLogoutMutation } from '@/queries/warehouse-queries';
-import { WarehouseHeader } from './WarehouseHeader';
+import { MainHeader } from './MainHeader';
 
-interface WarehouseLayoutProps {
+interface MainLayoutProps {
   user: UserDto;
   children: ReactNode;
 }
 
-export function WarehouseLayout({ user, children }: WarehouseLayoutProps) {
+export function MainLayout({ user, children }: MainLayoutProps) {
   const logoutMutation = useLogoutMutation();
 
   return (
     <div className="min-h-screen bg-muted/30">
-      <WarehouseHeader
+      <MainHeader
         user={user}
         isLoggingOut={logoutMutation.isPending}
         onLogout={() => logoutMutation.mutate()}
