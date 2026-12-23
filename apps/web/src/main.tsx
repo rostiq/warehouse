@@ -1,3 +1,4 @@
+import { LanguageProvider } from './app/providers/LanguageProvider';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryProvider } from './app/providers/QueryProvider';
@@ -12,7 +13,9 @@ if (!rootElement) {
 createRoot(rootElement).render(
   <StrictMode>
     <QueryProvider>
-      <App />
+      <LanguageProvider>
+        <App />
+      </LanguageProvider>
     </QueryProvider>
   </StrictMode>,
 );

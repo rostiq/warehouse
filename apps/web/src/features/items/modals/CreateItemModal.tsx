@@ -1,3 +1,4 @@
+import { useLanguage } from '@/i18n/useLanguage';
 import { useMemo, useState } from 'react';
 import {
   CreateItemSchema,
@@ -14,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ApiError } from '@/lib/api-client';
+import { useFormError } from '@/i18n/errors';
 import { useCreateItemMutation } from '@/queries/warehouse-queries';
 
 interface CreateItemModalProps {
@@ -34,6 +35,7 @@ export function CreateItemModal({
   allItemsForParentPicker,
   defaultLocationId,
 }: CreateItemModalProps) {
+  const { t } = useLanguage();
   const [sku, setSku] = useState('');
   const [name, setName] = useState('');
   const [unit, setUnit] = useState('pcs');
@@ -42,7 +44,7 @@ export function CreateItemModal({
   const [parentItemId, setParentItemId] = useState<string>(
     NO_PARENT_ITEM_SENTINEL,
   );
-  const [formError, setFormError] = useState<string | null>(null);
+  const { formError, setFormError } = useFormError();
 
   const createMutation = useCreateItemMutation();
 
@@ -91,7 +93,7 @@ export function CreateItemModal({
 
     if (!parsed.success) {
       const firstIssue = parsed.error.issues[0];
-      setFormError(firstIssue?.message ?? 'Перевірте поля айтема');
+      setFormError({ message: firstIssue?.message, fallback: 'checkItem' });
       return;
     }
 
@@ -101,11 +103,7 @@ export function CreateItemModal({
         onClose();
       },
       onError: (error: unknown) => {
-        if (error instanceof ApiError) {
-          setFormError(error.message);
-          return;
-        }
-        setFormError('Помилка створення айтема');
+        setFormError({ error, fallback: 'itemFailed' });
       },
     });
   }
@@ -123,8 +121,8 @@ export function CreateItemModal({
       open={open}
       onClose={handleClose}
       isPending={createMutation.isPending}
-      title="Нова позиція"
-      description="Заповніть дані айтема"
+      title={t.newItem}
+      description={t.itemDetails}
     >
       <form onSubmit={handleSubmit} className="space-y-3">
         <div className="grid gap-2 sm:grid-cols-4">
@@ -148,11 +146,11 @@ export function CreateItemModal({
               htmlFor="item-name"
               className="block text-[11px] text-muted-foreground"
             >
-              Назва
+              {t.name}
             </label>
             <Input
               id="item-name"
-              placeholder="Датчик температури"
+              placeholder={t.sensorExample}
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
@@ -164,7 +162,7 @@ export function CreateItemModal({
                 htmlFor="item-qty"
                 className="block text-[11px] text-muted-foreground"
               >
-                К-сть
+                {t.qty}
               </label>
               <Input
                 id="item-qty"
@@ -181,7 +179,7 @@ export function CreateItemModal({
                 htmlFor="item-unit"
                 className="block text-[11px] text-muted-foreground"
               >
-                Од.
+                {t.unit}
               </label>
               <Input
                 id="item-unit"
@@ -196,7 +194,7 @@ export function CreateItemModal({
         <div className="grid gap-2 sm:grid-cols-2">
           <div className="space-y-1">
             <label className="block text-[11px] text-muted-foreground">
-              Локація
+              {t.location}
             </label>
             <Select
               value={effectiveLocationId}
@@ -210,8 +208,8 @@ export function CreateItemModal({
                 <SelectValue>
                   {(val: unknown) =>
                     typeof val === 'string' && val.length > 0
-                      ? (locationLabelMap.get(val) ?? 'Оберіть локацію')
-                      : 'Оберіть локацію'
+                      ? (locationLabelMap.get(val) ?? t.chooseLocation)
+                      : t.chooseLocation
                   }
                 </SelectValue>
               </SelectTrigger>
@@ -226,7 +224,7 @@ export function CreateItemModal({
           </div>
           <div className="space-y-1">
             <label className="block text-[11px] text-muted-foreground">
-              Вкладено у (parentItemId)
+              {t.parentItem}
             </label>
             <Select
               value={parentItemId}
@@ -241,7 +239,7 @@ export function CreateItemModal({
                       typeof val !== 'string' ||
                       val === NO_PARENT_ITEM_SENTINEL
                     ) {
-                      return 'Немає (верхній рівень)';
+                      return t.topLevel;
                     }
                     return itemLabelMap.get(val) ?? val;
                   }}
@@ -249,7 +247,7 @@ export function CreateItemModal({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={NO_PARENT_ITEM_SENTINEL}>
-                  Немає (верхній рівень)
+                  {t.topLevel}
                 </SelectItem>
                 {allItemsForParentPicker.map((parent) => (
                   <SelectItem key={parent.id} value={parent.id}>
@@ -268,7 +266,7 @@ export function CreateItemModal({
         <FormDialogActions
           isPending={createMutation.isPending}
           submitDisabled={locations.length === 0}
-          submitLabel="Створити айтем"
+          submitLabel={t.createItem}
         />
       </form>
     </FormDialog>

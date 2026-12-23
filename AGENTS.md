@@ -118,7 +118,7 @@ CORS_ORIGIN="http://localhost:5173"
 - Use only Tailwind CSS and shadcn/ui primitives for styling. Do not add other UI or CSS libraries, custom CSS files, or inline style overrides.
 - Use TanStack Query with structured, consistent keys. Always handle pending, error, and empty states.
 - Extract complex state or reusable logic into custom hooks as components grow.
-- UI copy is Ukrainian.
+- Keep Ukrainian (default) and English UI copy in `apps/web/src/i18n/`. Use `useLanguage()` for translated labels and keep domain values unchanged.
 
 ### Frontend navigation (`apps/web/src`)
 
@@ -164,3 +164,11 @@ Rules:
 - **Domain not opening for one user:** stale DNS cache after a Northflank LB change; flush DNS or wait for TTL expiry.
 - **Type errors across packages:** rebuild `@warehouse/shared` first, then run `npm run build`.
 - **Prisma contract errors:** run `npm exec -w apps/api -- prisma contract emit` before building the API.
+
+## Post-Task GitHub PR
+
+After completing any task:
+1. Ensure all changes are cleanly scoped, linted, and pass relevant type checks/builds/tests.
+2. Create a new feature branch (if currently on `main`/`master`), commit the changes with a clear, descriptive commit message, and push the branch to GitHub.
+3. Open a Pull Request on GitHub (e.g., using `gh pr create`) with a concise summary of the changes and how they were verified.
+4. Return the Pull Request link in the final response.

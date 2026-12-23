@@ -1,3 +1,4 @@
+import { useLanguage } from '@/i18n/useLanguage';
 import { useMemo, useState } from 'react';
 import type { ItemWithRelationsDto, LocationDto } from '@warehouse/shared';
 import {
@@ -59,6 +60,7 @@ export function ItemsPanel({
   onClearLocationFilter,
   onSelectItemForMove,
 }: ItemsPanelProps) {
+  const { t } = useLanguage();
   const [showModal, setShowModal] = useState(false);
 
   const nestedRows = useMemo(
@@ -71,12 +73,12 @@ export function ItemsPanel({
       <CardHeader className="border-b">
         <div className="flex items-center gap-2">
           <Package className="size-4 text-muted-foreground" />
-          <CardTitle>Айтеми та вкладеність</CardTitle>
+          <CardTitle>{t.items}</CardTitle>
         </div>
         <CardDescription>
           {selectedLocation
-            ? `Локація: ${selectedLocation.code} — ${selectedLocation.name}`
-            : 'Усі локації складу (палети → коробки → одиниці)'}
+            ? `${t.location}: ${selectedLocation.code} — ${selectedLocation.name}`
+            : t.itemHierarchy}
         </CardDescription>
         {canManage ? (
           <CardAction>
@@ -87,7 +89,7 @@ export function ItemsPanel({
               onClick={() => setShowModal(true)}
             >
               <Plus className="size-3" />
-              Нова позиція
+              {t.newItem}
             </Button>
           </CardAction>
         ) : null}
@@ -98,7 +100,7 @@ export function ItemsPanel({
           <div className="relative min-w-52 flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="Пошук за SKU або назвою..."
+              placeholder={t.search}
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
               className="pl-8"
@@ -120,25 +122,25 @@ export function ItemsPanel({
 
         {isLoading ? (
           <p className="py-8 text-center text-xs text-muted-foreground">
-            Завантаження айтемів...
+            {t.loadingItems}
           </p>
         ) : isError ? (
           <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
-            {errorMessage ?? 'Не вдалося завантажити айтеми'}
+            {errorMessage ?? t.itemsFailed}
           </div>
         ) : nestedRows.length === 0 ? (
           <div className="rounded-lg border border-dashed py-8 text-center text-xs text-muted-foreground">
-            Айтемів за обраним фільтром не знайдено
+            {t.noItems}
           </div>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Назва / Вкладеність</TableHead>
+                <TableHead>{t.itemName}</TableHead>
                 <TableHead>SKU</TableHead>
-                <TableHead>Локація</TableHead>
-                <TableHead className="text-right">Залишок</TableHead>
-                <TableHead className="text-right">Дія</TableHead>
+                <TableHead>{t.location}</TableHead>
+                <TableHead className="text-right">{t.onHand}</TableHead>
+                <TableHead className="text-right">{t.action}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -156,7 +158,7 @@ export function ItemsPanel({
                         <p className="font-medium">{item.name}</p>
                         {item.parentItem ? (
                           <p className="text-[11px] text-muted-foreground">
-                            У складі: {item.parentItem.name} (
+                            {t.inside} {item.parentItem.name} (
                             {item.parentItem.sku})
                           </p>
                         ) : null}
@@ -182,7 +184,7 @@ export function ItemsPanel({
                       onClick={() => onSelectItemForMove(item)}
                     >
                       <ArrowRightLeft className="size-3" />
-                      Рух
+                      {t.move}
                     </Button>
                   </TableCell>
                 </TableRow>

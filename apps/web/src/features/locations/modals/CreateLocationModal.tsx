@@ -1,3 +1,4 @@
+import { useLanguage } from '@/i18n/useLanguage';
 import type { LocationDto } from '@warehouse/shared';
 import { FormDialog } from '@/components/common/FormDialog';
 import { LocationForm } from '../forms/LocationForm';
@@ -16,6 +17,7 @@ export function CreateLocationModal({
   locations,
   onSelectLocation,
 }: CreateLocationModalProps) {
+  const { t } = useLanguage();
   const form = useLocationForm({ locations, onClose, onSelectLocation });
 
   return (
@@ -23,8 +25,8 @@ export function CreateLocationModal({
       open={open}
       onClose={form.handleClose}
       isPending={form.isPending}
-      title="Нова локація"
-      description="Заповніть дані локації"
+      title={t.newLocation}
+      description={t.locationDetails}
     >
       <LocationForm locations={locations} form={form} />
     </FormDialog>

@@ -1,8 +1,9 @@
+import { useLanguage } from '@/i18n/useLanguage';
 import { useState } from 'react';
 import { LoginSchema } from '@warehouse/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ApiError } from '@/lib/api-client';
+import { useFormError } from '@/i18n/errors';
 import { useLoginMutation } from '@/queries/warehouse-queries';
 
 const SHOW_TEST_ACCOUNT =
@@ -18,10 +19,11 @@ const TEST_ACCOUNT: TestAccount | null = SHOW_TEST_ACCOUNT
   : null;
 
 export function LoginForm() {
+  const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [useTestAccount, setUseTestAccount] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const { formError, setFormError } = useFormError();
 
   const loginMutation = useLoginMutation();
 
@@ -62,17 +64,13 @@ export function LoginForm() {
     const parsed = LoginSchema.safeParse({ email, password });
     if (!parsed.success) {
       const firstIssue = parsed.error.issues[0];
-      setFormError(firstIssue?.message ?? 'Перевірте введені дані');
+      setFormError({ message: firstIssue?.message, fallback: 'checkLogin' });
       return;
     }
 
     loginMutation.mutate(parsed.data, {
       onError: (error: unknown) => {
-        if (error instanceof ApiError) {
-          setFormError(error.message);
-          return;
-        }
-        setFormError('Не вдалося з’єднатися із сервером');
+        setFormError({ error, fallback: 'connectionFailed' });
       },
     });
   }
@@ -84,7 +82,7 @@ export function LoginForm() {
           htmlFor="login-email"
           className="block text-xs font-medium text-foreground"
         >
-          Email
+          {t.email}
         </label>
         <Input
           id="login-email"
@@ -102,7 +100,7 @@ export function LoginForm() {
           htmlFor="login-password"
           className="block text-xs font-medium text-foreground"
         >
-          Пароль (мін. 8 символів)
+          {t.password}
         </label>
         <Input
           id="login-password"
@@ -127,7 +125,7 @@ export function LoginForm() {
             checked={useTestAccount}
             onChange={(e) => handleTestAccountChange(e.target.checked)}
           />
-          Тестовий акаунт
+          {t.testAccount}
         </label>
       ) : null}
 
@@ -145,7 +143,7 @@ export function LoginForm() {
         className="w-full"
         disabled={loginMutation.isPending}
       >
-        {loginMutation.isPending ? 'Вхід...' : 'Увійти в систему'}
+        {loginMutation.isPending ? t.signingIn : t.signIn}
       </Button>
     </form>
   );

@@ -4,7 +4,7 @@ import {
   type LocationDto,
   type LocationType,
 } from '@warehouse/shared';
-import { ApiError } from '@/lib/api-client';
+import { useFormError } from '@/i18n/errors';
 import { useCreateLocationMutation } from '@/queries/warehouse-queries';
 
 export const NO_PARENT_SENTINEL = '__none__';
@@ -24,7 +24,7 @@ export function useLocationForm({
   const [name, setName] = useState('');
   const [type, setType] = useState<LocationType>('bin');
   const [parentId, setParentId] = useState<string>(NO_PARENT_SENTINEL);
-  const [formError, setFormError] = useState<string | null>(null);
+  const { formError, setFormError } = useFormError();
 
   const createMutation = useCreateLocationMutation();
 
@@ -49,7 +49,7 @@ export function useLocationForm({
 
     if (!parsed.success) {
       const firstIssue = parsed.error.issues[0];
-      setFormError(firstIssue?.message ?? 'Перевірте поля локації');
+      setFormError({ message: firstIssue?.message, fallback: 'checkLocation' });
       return;
     }
 
@@ -59,11 +59,7 @@ export function useLocationForm({
         onSelectLocation(created.id);
       },
       onError: (error: unknown) => {
-        if (error instanceof ApiError) {
-          setFormError(error.message);
-          return;
-        }
-        setFormError('Помилка створення локації');
+        setFormError({ error, fallback: 'locationFailed' });
       },
     });
   }

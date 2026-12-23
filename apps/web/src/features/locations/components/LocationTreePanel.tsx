@@ -1,3 +1,4 @@
+import { useLanguage } from '@/i18n/useLanguage';
 import { useMemo, useState } from 'react';
 import { type LocationDto, type LocationType } from '@warehouse/shared';
 import {
@@ -22,7 +23,6 @@ import {
 import { CreateLocationModal } from '../modals/CreateLocationModal';
 import {
   buildLocationTree,
-  LOCATION_TYPE_LABELS,
   type LocationTreeNode,
 } from '@/lib/hierarchy';
 
@@ -60,6 +60,7 @@ function LocationTreeBranch({
   selectedLocationId,
   onSelectLocation,
 }: TreeBranchProps) {
+  const { t } = useLanguage();
   return (
     <ul className="space-y-1">
       {nodes.map((node) => {
@@ -99,7 +100,7 @@ function LocationTreeBranch({
                 variant={isSelected ? 'secondary' : 'outline'}
                 className="shrink-0 text-[10px]"
               >
-                {LOCATION_TYPE_LABELS[node.location.type]}
+                {t.locationTypes[node.location.type]}
               </Badge>
             </button>
 
@@ -128,6 +129,7 @@ export function LocationTreePanel({
   canManage,
   onSelectLocation,
 }: LocationTreePanelProps) {
+  const { t } = useLanguage();
   const [showModal, setShowModal] = useState(false);
   const tree = useMemo(() => buildLocationTree(locations), [locations]);
 
@@ -136,9 +138,9 @@ export function LocationTreePanel({
       <CardHeader className="border-b">
         <div className="flex items-center gap-2">
           <FolderTree className="size-4 text-muted-foreground" />
-          <CardTitle>Локації складу</CardTitle>
+          <CardTitle>{t.locations}</CardTitle>
         </div>
-        <CardDescription>Дерево: Склад → Стелаж → Комірка</CardDescription>
+        <CardDescription>{t.tree}</CardDescription>
         {canManage ? (
           <CardAction>
             <Button
@@ -148,7 +150,7 @@ export function LocationTreePanel({
               onClick={() => setShowModal(true)}
             >
               <Plus className="size-3" />
-              Нова локація
+              {t.newLocation}
             </Button>
           </CardAction>
         ) : null}
@@ -157,11 +159,11 @@ export function LocationTreePanel({
       <CardContent className="space-y-4">
         {isLoading ? (
           <p className="py-4 text-center text-xs text-muted-foreground">
-            Завантаження локацій...
+            {t.loadingLocations}
           </p>
         ) : isError ? (
           <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
-            {errorMessage ?? 'Не вдалося завантажити локації'}
+            {errorMessage ?? t.locationsFailed}
           </div>
         ) : (
           <div className="space-y-1.5">
@@ -174,7 +176,7 @@ export function LocationTreePanel({
                   : 'hover:bg-muted'
               }`}
             >
-              <span>Усі локації</span>
+              <span>{t.allLocations}</span>
               <Badge
                 variant={selectedLocationId === null ? 'secondary' : 'outline'}
               >
@@ -184,7 +186,7 @@ export function LocationTreePanel({
 
             {tree.length === 0 ? (
               <p className="py-4 text-center text-xs text-muted-foreground">
-                Локації ще не створені
+                {t.noLocations}
               </p>
             ) : (
               <LocationTreeBranch
