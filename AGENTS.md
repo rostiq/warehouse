@@ -111,6 +111,8 @@ CORS_ORIGIN="http://localhost:5173"
 
 - Functional components with explicit prop interfaces. Use PascalCase; file name matches the component.
 - Reuse existing components before creating new ones. Build reusable components instead of copy-pasting similar markup.
+- **Declarative Configs Outside JSX** — Define structured configurations such as table columns, form schemas, filters, actions, navigation items, and chart series outside JSX props. Use module-level constants for static values and dedicated builders or memoized variables for dynamic values. Keep dependencies stable so unrelated renders reuse the configuration.
+- **Extract Large Functions & Constants to Sibling Files** — Move large helpers, complex configuration, formatting logic, and non-trivial builders into sibling modules such as `constants.ts`, `utils.ts`, or `item-columns.tsx`. Keep component files focused on rendering and interaction. Share helpers across siblings when reused.
 - Put shared constants in `apps/web/src/lib/constants.ts` (or next to the feature if used in one place only).
 - Keep components free of raw fetch and database logic. Local UI state stays in components; server state lives in `queries/` and `services/`.
 - Import shadcn primitives from `@/components/ui/*` throughout the app, including in `components/common/`. For example, `FormDialog` imports `DialogContent` from `@/components/ui/dialog`.
@@ -126,6 +128,7 @@ CORS_ORIGIN="http://localhost:5173"
 - Start with the owning domain under `features/<domain>/`. For example, `items/components/ItemsPanel.tsx` opens `items/modals/CreateItemModal.tsx`. Add folders only when used.
 - Export only cross-module entry points from each feature's `index.ts`. Import from `@/features/items` outside the feature and use relative paths inside it to avoid circular imports.
 - Keep `components/ui/` for shadcn primitives and `components/common/` for reusable UI independent of features and pages.
+- Use `Table` from `@/components/common/Table` for data tables. Supply stable column IDs and a `getRowKey` callback. Type column definitions with `TableColumn<Row>`.
 
 ### Shared contracts (`packages/shared`)
 
@@ -138,7 +141,7 @@ No test suite is configured yet (`npm test` is not implemented). Verify changes 
 
 ## Performance
 
-- Do not add memoization (`memo`, `useMemo`, `useCallback`) or code splitting by default. Add it only for a measured problem.
+- Do not add memoization (`memo`, `useMemo`, `useCallback`) or code splitting by default. Reserve memoization for stable structured configurations and measured performance problems. Use code splitting only for measured problems.
 - Keep Vite chunks reasonable; the build warns above 500 kB.
 
 ## Git Strategy and Deployment
