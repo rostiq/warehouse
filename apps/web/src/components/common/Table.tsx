@@ -72,7 +72,7 @@ export function Table<Row>({
 
   return (
     <TableRoot aria-label={label}>
-      <TableHeader>
+      <TableHeader className="bg-muted">
         <TableRow>
           {columns.map(({ id, header, align }) => (
             <TableHead key={id} scope="col" className={alignment[align ?? 'left']}>
