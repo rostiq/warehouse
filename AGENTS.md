@@ -113,8 +113,8 @@ CORS_ORIGIN="http://localhost:5173"
 - Reuse existing components before creating new ones. Build reusable components instead of copy-pasting similar markup.
 - Put shared constants in `apps/web/src/lib/constants.ts` (or next to the feature if used in one place only).
 - Keep components free of raw fetch and database logic. Local UI state stays in components; server state lives in `queries/` and `services/`.
-- Import shadcn primitives from `@/components/ui/*` throughout the app, including in `components/common/`. Only files under `apps/web/src/components/ui/` may import or re-export `@base-ui/react` or its subpaths.
-- If a primitive is missing, add it under `components/ui/` with the configured shadcn preset before composing feature UI. For example, use `DialogContent` from `@/components/ui/dialog` in `FormDialog`. Run `npm run check:ui -w apps/web` to verify the boundary. The web build also runs this check.
+- Import shadcn primitives from `@/components/ui/*` throughout the app, including in `components/common/`. For example, `FormDialog` imports `DialogContent` from `@/components/ui/dialog`.
+- If a primitive is missing, use the shadcn CLI with the `base-nova` preset in `apps/web/components.json` to add it under `apps/web/src/components/ui/`. This preset uses Base UI internally. Only files in that directory may import or re-export `@base-ui/react` or its subpaths.
 - Use only Tailwind CSS and shadcn/ui primitives for styling. Do not add other UI or CSS libraries, custom CSS files, or inline style overrides.
 - Use TanStack Query with structured, consistent keys. Always handle pending, error, and empty states.
 - Extract complex state or reusable logic into custom hooks as components grow.
