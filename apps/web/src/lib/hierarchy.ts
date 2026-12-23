@@ -1,7 +1,6 @@
 import type {
   ItemWithRelationsDto,
   LocationDto,
-  LocationType,
   UserRole,
 } from '@warehouse/shared';
 
@@ -16,19 +15,6 @@ export interface ItemTreeNode {
   children: ItemTreeNode[];
   depth: number;
 }
-
-export const LOCATION_TYPE_LABELS: Record<LocationType, string> = {
-  warehouse: 'Склад',
-  rack: 'Стелаж',
-  bin: 'Комірка',
-  virtual: 'Віртуальна',
-};
-
-export const USER_ROLE_LABELS: Record<UserRole, string> = {
-  admin: 'Адміністратор',
-  manager: 'Менеджер',
-  staff: 'Комірник',
-};
 
 export function canManageCatalog(role: UserRole): boolean {
   return role === 'admin' || role === 'manager';
