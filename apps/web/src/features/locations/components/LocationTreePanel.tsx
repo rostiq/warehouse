@@ -36,16 +36,17 @@ interface LocationTreePanelProps {
   onSelectLocation: (locationId: string | null) => void;
 }
 
-function LocationTypeIcon({ type }: { type: LocationType }) {
+function LocationTypeIcon({ type, selected }: { type: LocationType; selected: boolean }) {
+  const active = 'size-3.5 text-primary-foreground';
   switch (type) {
     case 'warehouse':
-      return <Warehouse className="size-3.5 text-primary" />;
+      return <Warehouse className={selected ? active : "size-3.5 text-primary"} />;
     case 'rack':
-      return <Layers className="size-3.5 text-amber-600" />;
+      return <Layers className={selected ? active : "size-3.5 text-amber-700 dark:text-amber-300"} />;
     case 'bin':
-      return <Box className="size-3.5 text-emerald-600" />;
+      return <Box className={selected ? active : "size-3.5 text-emerald-700 dark:text-emerald-300"} />;
     case 'virtual':
-      return <Archive className="size-3.5 text-muted-foreground" />;
+      return <Archive className={selected ? active : "size-3.5 text-muted-foreground"} />;
   }
 }
 
@@ -81,7 +82,7 @@ function LocationTreeBranch({
                 {node.depth > 0 ? (
                   <ChevronRight className="size-3 shrink-0 opacity-60" />
                 ) : null}
-                <LocationTypeIcon type={node.location.type} />
+                <LocationTypeIcon type={node.location.type} selected={isSelected} />
                 <span className="truncate font-medium">
                   {node.location.name}
                 </span>

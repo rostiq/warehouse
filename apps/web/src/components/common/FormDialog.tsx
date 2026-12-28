@@ -42,7 +42,7 @@ export function FormDialog({
     >
       <DialogContent
         showCloseButton={false}
-        className={`max-h-[90dvh] overflow-y-auto border bg-background p-5 shadow-lg ring-0 ${wide ? 'sm:max-w-5xl' : 'sm:max-w-lg'}`}
+        className={`max-h-[90dvh] overflow-y-auto border p-5 shadow-lg ring-0 ${wide ? 'sm:max-w-5xl' : 'sm:max-w-lg'}`}
       >
         <DialogHeader className="flex-row items-start justify-between">
           <div>

@@ -1,4 +1,5 @@
 import { useLanguage } from '@/i18n/useLanguage';
+import { ThemeSwitcher } from '@/components/common/ThemeSwitcher';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import type { UserDto } from '@warehouse/shared';
 import { Warehouse } from 'lucide-react';
@@ -19,10 +20,10 @@ export function MainHeader({
 }: MainHeaderProps) {
   const { t } = useLanguage();
   return (
-    <header className="sticky top-0 z-20 shrink-0 border-b bg-background/95 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+    <header className="sticky top-0 z-20 shrink-0 border-b bg-card/95 backdrop-blur">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-2.5">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 text-primary">
             <Warehouse className="size-4" />
           </div>
           <div>
@@ -40,7 +41,8 @@ export function MainHeader({
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <ThemeSwitcher />
           <LanguageSwitcher />
           <AccountMenu
             user={user}

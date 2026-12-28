@@ -10,6 +10,8 @@ export type Language = (typeof languages)[number]['code'];
 
 const uk = {
   language: 'Мова',
+  theme: 'Тема інтерфейсу',
+  themeOptions: { light: 'Світла', dark: 'Темна', system: 'Системна' },
   title: 'Складський облік',
   close: 'Закрити',
   cancel: 'Скасувати',
@@ -120,6 +122,8 @@ export type Messages = typeof uk;
 
 const en: Messages = {
   language: 'Language',
+  theme: 'Interface theme',
+  themeOptions: { light: 'Light', dark: 'Dark', system: 'System' },
   title: 'Inventory management',
   close: 'Close',
   cancel: 'Cancel',

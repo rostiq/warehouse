@@ -1,4 +1,6 @@
 import { LanguageProvider } from './app/providers/LanguageProvider';
+import { ThemeProvider } from './app/providers/ThemeProvider';
+import { applyTheme, readTheme } from './lib/theme';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryProvider } from './app/providers/QueryProvider';
@@ -10,11 +12,15 @@ if (!rootElement) {
   throw new Error('Root element #root not found');
 }
 
+applyTheme(readTheme());
+
 createRoot(rootElement).render(
   <StrictMode>
     <QueryProvider>
       <LanguageProvider>
-        <App />
+        <ThemeProvider>
+          <App />
+        </ThemeProvider>
       </LanguageProvider>
     </QueryProvider>
   </StrictMode>,
