@@ -17,6 +17,15 @@ A closed-source, Odoo-inspired Warehouse Management System designed for granular
 - **Backend (`apps/api`):** Node.js, Express 5, TypeScript, Prisma 8 (`contract.prisma`), PostgreSQL
 - **Shared (`packages/shared`):** TypeScript types & Zod validation schemas
 
+## Web entry points
+
+- `/` — public bilingual Warehouse ERP landing page and product preview.
+- `/login` — regular authentication.
+- `/app` — authenticated warehouse workspace; signed-out visitors are redirected to login.
+- The landing page's demo action uses the existing Stage-only API capability. On deployments without it, the demo link points to the separate Stage website; it never grants a local account.
+
+The landing preview uses illustrative, non-production data.
+
 ## Quick Start
 
 ```bash
