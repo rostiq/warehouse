@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/card';
 import { LoginForm } from '@/features/auth';
 
-export function LoginPage() {
+export function LoginPage({ demoEnabled }: { demoEnabled: boolean }) {
   const { t } = useLanguage();
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
@@ -31,7 +31,7 @@ export function LoginPage() {
         </CardHeader>
 
         <CardContent>
-          <LoginForm />
+          <LoginForm demoEnabled={demoEnabled} />
         </CardContent>
       </Card>
     </div>

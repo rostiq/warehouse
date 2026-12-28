@@ -5,6 +5,9 @@ import { resolve } from 'node:path';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const webDist = fileURLToPath(new URL('../web/dist/', import.meta.url));
+export const STAGE_ADMIN_EMAIL = 'stage-admin@warehouse.local';
+const DEMO_TTL_SECONDS = 60 * 60;
+const STAGE_ORIGINS = new Set(['https://stage.reservoir.pp.ua', 'https://warehouse-stage.onrender.com']);
 
 // Deliberately fail closed: never fall back to the production DATABASE_URL.
 export function stageEnv(env = process.env) {
@@ -32,6 +35,38 @@ export function stageEnv(env = process.env) {
     CORS_ORIGIN: 'https://stage.reservoir.pp.ua' };
 }
 
+// Registered only by the isolated Stage entrypoint, never createApp()/production.
+export function registerStageDemo(app, env, { findAdmin, signSessionToken, getSessionCookieOptions, cookieName }) {
+  stageEnv(env);
+  app.get('/api/demo/status', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ enabled: true });
+  });
+  app.post('/api/demo/login', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    // No cross-site POSTs (including a form submission that would replace the session).
+    if (!STAGE_ORIGINS.has(req.get('origin')) ||
+        (req.get('sec-fetch-site') && req.get('sec-fetch-site') !== 'same-origin')) {
+      return res.status(403).json({ error: 'Demo unavailable' });
+    }
+    try {
+      const user = await findAdmin();
+      if (!user || !user.isActive || user.email !== STAGE_ADMIN_EMAIL || user.role !== 'admin') {
+        return res.status(503).json({ error: 'Demo unavailable' });
+      }
+      const token = signSessionToken(user.id, user.role, DEMO_TTL_SECONDS);
+      res.cookie(cookieName, token, {
+        ...getSessionCookieOptions(), secure: true, httpOnly: true, sameSite: 'lax',
+        maxAge: DEMO_TTL_SECONDS * 1000,
+      });
+      return res.json({ ok: true });
+    } catch {
+      console.error('Stage demo login failed');
+      return res.status(503).json({ error: 'Demo unavailable' });
+    }
+  });
+}
+
 function npm(args, env) {
   const result = spawnSync('npm', args, { cwd: root, env, stdio: 'inherit' });
   if (result.status !== 0) throw new Error('Stage build or migration failed');
@@ -43,8 +78,8 @@ async function start(env) {
   npm(['exec', '-w', 'apps/api', '--', 'prisma', 'db', 'migrate', '--no-advance-ref'], env);
 
   const { db } = await import('./dist/prisma/db.js');
-  const { hashPassword } = await import('./dist/lib/crypto.js');
-  const email = 'stage-admin@warehouse.local';
+  const { hashPassword, signSessionToken, getSessionCookieOptions, SESSION_COOKIE_NAME } = await import('./dist/lib/crypto.js');
+  const email = STAGE_ADMIN_EMAIL;
   const existing = await db.orm.public.User.select('id').where({ email }).first();
   if (!existing) {
     await db.orm.public.User.select('id').create({
@@ -60,6 +95,10 @@ async function start(env) {
   app.use((_req, res, next) => {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     next();
+  });
+  registerStageDemo(app, env, {
+    findAdmin: () => db.orm.public.User.select('id', 'email', 'role', 'isActive').where({ email: STAGE_ADMIN_EMAIL }).first(),
+    signSessionToken, getSessionCookieOptions, cookieName: SESSION_COOKIE_NAME,
   });
   app.use((req, res, next) => {
     if (req.path === '/api' || req.path.startsWith('/api/')) return api(req, res, next);

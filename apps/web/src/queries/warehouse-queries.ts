@@ -15,6 +15,8 @@ import {
   createLocation,
   createStockMove,
   fetchCurrentUser,
+  fetchDemoAvailability,
+  loginDemo,
   fetchItems,
   fetchLocations,
   fetchStockMoves,
@@ -49,6 +51,23 @@ export function useLoginMutation() {
     onSuccess: (user) => {
       queryClient.setQueryData(warehouseKeys.auth(), user);
     },
+  });
+}
+
+export function useDemoAvailabilityQuery() {
+  return useQuery({
+    queryKey: ['stage-demo-availability'],
+    queryFn: fetchDemoAvailability,
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+export function useDemoLoginMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: loginDemo,
+    onSuccess: (user) => queryClient.setQueryData(warehouseKeys.auth(), user),
   });
 }
 
