@@ -11,16 +11,23 @@ export const LOCATION_TYPES = ['warehouse', 'rack', 'bin', 'virtual'] as const;
 export const LocationTypeSchema = z.enum(LOCATION_TYPES);
 export type LocationType = z.infer<typeof LocationTypeSchema>;
 
+export const PASSWORD_MIN_LENGTH = 8;
+const EmailInputSchema = z.email('Invalid email address').trim().toLowerCase();
+const PasswordInputSchema = z.string().min(
+  PASSWORD_MIN_LENGTH,
+  `Password must be at least ${PASSWORD_MIN_LENGTH} characters`,
+);
+
 export const LoginSchema = z.object({
-  email: z.email('Invalid email address').trim().toLowerCase(),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  email: EmailInputSchema,
+  password: PasswordInputSchema,
 });
 export type LoginInput = z.infer<typeof LoginSchema>;
 
 export const CreateUserSchema = z.object({
-  email: z.email('Invalid email address').trim().toLowerCase(),
+  email: EmailInputSchema,
   name: z.string().trim().min(1, 'Name is required').max(120),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  password: PasswordInputSchema,
   role: UserRoleSchema.default('staff'),
   isActive: z.boolean().default(true),
 });
