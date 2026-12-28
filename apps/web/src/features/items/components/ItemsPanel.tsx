@@ -77,8 +77,8 @@ export function ItemsPanel({
       : undefined;
 
   return (
-    <Card>
-      <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b">
+    <Card className="min-w-0 lg:min-h-0">
+      <CardHeader className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b">
         <div className="min-w-0 flex-1 basis-60 space-y-1 wrap-anywhere">
           <div className="flex items-center gap-2">
             <Package className="size-4 text-muted-foreground" />
@@ -128,8 +128,8 @@ export function ItemsPanel({
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
+      <CardContent className="space-y-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <div className="relative min-w-52 flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -153,7 +153,9 @@ export function ItemsPanel({
           ) : null}
         </div>
 
-        <ItemsTable rows={nestedRows} state={state} onMove={openMove} />
+        <div className="min-w-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+          <ItemsTable rows={nestedRows} state={state} onMove={openMove} />
+        </div>
       </CardContent>
 
       {canManage ? (

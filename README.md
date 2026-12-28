@@ -87,3 +87,31 @@ not installed by this application.
 
 Architecture decisions: [test strategy](docs/adr/0001-test-strategy.md) and
 [API contract and observability](docs/adr/0002-api-contract-and-observability.md).
+
+### Availability monitoring
+
+The [availability workflow](.github/workflows/health-monitor.yml) checks
+`https://reservoir.pp.ua/api/health` twice an hour from GitHub Actions, with a
+five-second request timeout and up to three attempts. It checks HTTP status and
+the JSON health payload, writes a run summary, and creates a single GitHub
+incident issue assigned to the repository owner on a persistent failure. It
+closes its own incident automatically after recovery. The issue and run history
+are visible according to repository visibility; no request bodies or secrets are
+included.
+
+After the readiness endpoint is deployed to production, set repository Actions
+variable `WAREHOUSE_MONITOR_READINESS` to `true` to check `/api/ready` as well.
+Until then, only the existing liveness endpoint is probed. Trigger the workflow
+manually from the Actions tab to validate it immediately. GitHub scheduled
+workflows are best-effort; for tight uptime SLAs, use a dedicated monitoring
+service.
+
+### Concurrent stock movements
+
+Each stock transaction acquires a PostgreSQL `FOR NO KEY UPDATE` row lock before
+reading the item's quantity and location. Competing movements of the same item
+are serialized; operations on different items need not acquire the same lock.
+Integration tests hold a database row lock to force overlapping HTTP requests
+and verify receipts, competing dispatches and conflicting transfers.
+
+See [ADR 0003](docs/adr/0003-concurrent-stock-movements.md).

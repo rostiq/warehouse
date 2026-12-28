@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { StockMoveWithRelationsDtoSchema, ItemWithRelationsDtoSchema } from '@warehouse/shared';
 
@@ -35,7 +36,9 @@ test('stock movement API persists valid transactions and rejects invalid ones', 
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const json = await response.json();
-    assert.equal(response.status, expectedStatus, JSON.stringify(json));
+    if (expectedStatus !== null) {
+      assert.equal(response.status, expectedStatus, JSON.stringify(json));
+    }
     return { json, response };
   }
 
@@ -75,6 +78,46 @@ test('stock movement API persists valid transactions and rejects invalid ones', 
     assert.equal(history.length, moves);
     assert.ok(history.every((row) => row.performedById === login.json.user.id));
     return history;
+  }
+
+  async function competingMoves(first, second) {
+    const blocker = new pg.Client({ connectionString: databaseUrl });
+    await blocker.connect();
+    let requests;
+    try {
+      await blocker.query('BEGIN');
+      await blocker.query('SELECT id FROM "Item" WHERE id = $1 FOR NO KEY UPDATE', [item.id]);
+
+      requests = Promise.allSettled([first, second].map((fields) =>
+        request('/stock-moves', 'POST', { itemId: item.id, ...fields }, null),
+      ));
+
+      const deadline = Date.now() + 5_000;
+      while (true) {
+        await blocker.query('SELECT pg_stat_clear_snapshot()');
+        const { rows } = await blocker.query(`
+          SELECT count(*)::int AS waiting
+          FROM pg_stat_activity
+          WHERE datname = current_database()
+            AND pid <> pg_backend_pid()
+            AND wait_event_type = 'Lock'
+            AND query ILIKE '%Item%'
+        `);
+        if (rows[0].waiting >= 2) break;
+        assert.ok(Date.now() < deadline, 'Both HTTP transactions must be waiting on the held item lock');
+        await delay(20);
+      }
+    } finally {
+      await blocker.query('ROLLBACK');
+      await blocker.end();
+      if (requests) await requests;
+    }
+
+    assert.ok(requests);
+    return (await requests).map((entry) => {
+      if (entry.status === 'rejected') throw entry.reason;
+      return entry.value;
+    });
   }
 
   const receipt = StockMoveWithRelationsDtoSchema.parse((await move({ quantity: 5, toLocationId: source })).stockMove);
@@ -117,4 +160,28 @@ test('stock movement API persists valid transactions and rejects invalid ones', 
   await move({ quantity: 12, fromLocationId: destination });
   const history = await verifyState(0, destination, 4);
   assert.ok(history.some((row) => row.id === receipt.id));
+
+  const receipts = await competingMoves(
+    { quantity: 7, toLocationId: destination },
+    { quantity: 5, toLocationId: destination },
+  );
+  assert.deepEqual(receipts.map(({ response }) => response.status), [201, 201]);
+  await verifyState(12, destination, 6);
+
+  const dispatches = await competingMoves(
+    { quantity: 8, fromLocationId: destination },
+    { quantity: 8, fromLocationId: destination },
+  );
+  assert.deepEqual(dispatches.map(({ response }) => response.status).sort(), [201, 400]);
+  await verifyState(4, destination, 7);
+
+  const third = await createLocation('third');
+  const transfers = await competingMoves(
+    { quantity: 4, fromLocationId: destination, toLocationId: source },
+    { quantity: 4, fromLocationId: destination, toLocationId: third },
+  );
+  assert.deepEqual(transfers.map(({ response }) => response.status).sort(), [201, 400]);
+  const accepted = transfers.find(({ response }) => response.status === 201);
+  assert.ok(accepted);
+  await verifyState(4, accepted.json.stockMove.toLocationId, 8);
 });
