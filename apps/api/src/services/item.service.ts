@@ -3,15 +3,17 @@ import type {
   ItemsQueryInput,
   ItemWithRelationsDto,
   LocationSummaryDto,
+  ItemParentSummaryDto,
 } from '@warehouse/shared';
 import type { Scalars } from '@prisma/orm-postgres/family-contract/types';
 import { and, or } from '@prisma/orm-postgres/orm-client';
 import type { Models } from '../prisma/contract.d.js';
 import { db } from '../prisma/db.js';
+import { toLocationSummaryDto } from './location-summary.js';
 
 type ItemWithRelationsRow = Scalars<Models.public_Item> & {
   location: LocationSummaryDto | null;
-  parentItem: { id: string; sku: string; name: string } | null;
+  parentItem: ItemParentSummaryDto | null;
 };
 
 export type CreateItemResult =
@@ -45,12 +47,7 @@ export function toItemWithRelationsDto(
     createdById: row.createdById,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
-    location: {
-      id: row.location.id,
-      code: row.location.code,
-      name: row.location.name,
-      type: row.location.type,
-    },
+    location: toLocationSummaryDto(row.location),
     parentItem: row.parentItem
       ? {
           id: row.parentItem.id,
@@ -156,7 +153,7 @@ export async function createItem(
   }
 
   const parentItemId = input.parentItemId ?? null;
-  let parentItemSummary: { id: string; sku: string; name: string } | null =
+  let parentItemSummary: ItemParentSummaryDto | null =
     null;
 
   if (parentItemId !== null) {
