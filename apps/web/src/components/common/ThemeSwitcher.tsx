@@ -1,9 +1,10 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/i18n/useLanguage';
-import { useTheme, themes } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
+import { THEME, themes } from '@/lib/theme.constants';
 
-const themeIcons = { light: Sun, dark: Moon, system: Monitor };
+const themeIcons = { [THEME.LIGHT]: Sun, [THEME.DARK]: Moon, [THEME.SYSTEM]: Monitor };
 
 export function ThemeSwitcher() {
   const { t } = useLanguage();
