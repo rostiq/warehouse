@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { applyTheme, DARK_MEDIA_QUERY, parseTheme, readTheme, THEME_STORAGE_KEY, ThemeContext, type Theme } from '@/lib/theme';
+import { applyTheme, parseTheme, readTheme, ThemeContext } from '@/lib/theme';
+import { DARK_MEDIA_QUERY, THEME, THEME_STORAGE_KEY, type Theme } from '@/lib/theme.constants';
 
 interface ThemeProviderProps {
   children: ReactNode;
@@ -10,9 +11,9 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
 
   useEffect(() => {
     applyTheme(theme);
-    if (theme !== 'system') return;
+    if (theme !== THEME.SYSTEM) return;
     const media = window.matchMedia(DARK_MEDIA_QUERY);
-    const handleChange = () => applyTheme('system');
+    const handleChange = () => applyTheme(THEME.SYSTEM);
     media.addEventListener('change', handleChange);
     return () => media.removeEventListener('change', handleChange);
   }, [theme]);

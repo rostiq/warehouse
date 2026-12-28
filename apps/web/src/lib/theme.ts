@@ -1,25 +1,25 @@
 import { createContext, useContext } from 'react';
 
-export const themes = ['light', 'dark', 'system'] as const;
-export type Theme = (typeof themes)[number];
+import { DEFAULT_THEME, DARK_MEDIA_QUERY, THEME, THEME_STORAGE_KEY, themes, type Theme } from './theme.constants';
 
-export const THEME_STORAGE_KEY = 'warehouse.theme';
-export const DARK_MEDIA_QUERY = '(prefers-color-scheme: dark)';
+export function isTheme(value: unknown): value is Theme {
+  return themes.some((theme) => theme === value);
+}
 
-export function parseTheme(value: string | null): Theme {
-  return value === 'light' || value === 'dark' ? value : 'system';
+export function parseTheme(value: unknown): Theme {
+  return isTheme(value) ? value : DEFAULT_THEME;
 }
 
 export function readTheme(): Theme {
   try {
     return parseTheme(window.localStorage.getItem(THEME_STORAGE_KEY));
   } catch {
-    return 'system';
+    return DEFAULT_THEME;
   }
 }
 
 export function applyTheme(theme: Theme): void {
-  const dark = theme === 'dark' || (theme === 'system' && window.matchMedia(DARK_MEDIA_QUERY).matches);
+  const dark = theme === THEME.DARK || (theme === THEME.SYSTEM && window.matchMedia(DARK_MEDIA_QUERY).matches);
   document.documentElement.classList.toggle('dark', dark);
   document.documentElement.dataset.theme = theme;
 }
