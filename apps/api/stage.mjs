@@ -1,0 +1,93 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const webDist = fileURLToPath(new URL('../web/dist/', import.meta.url));
+
+// Deliberately fail closed: never fall back to the production DATABASE_URL.
+export function stageEnv(env = process.env) {
+  if (env.WAREHOUSE_STAGE !== '1') throw new Error('WAREHOUSE_STAGE=1 required');
+  let db;
+  try { db = new URL(env.STAGE_DATABASE_URL); }
+  catch { throw new Error('STAGE_DATABASE_URL is missing or invalid'); }
+  if (!['postgres:', 'postgresql:'].includes(db.protocol) ||
+      !db.hostname.endsWith('.neon.tech') || db.hostname.includes('-pooler.') ||
+      db.pathname !== '/warehouse_stage' ||
+      !['require', 'verify-full'].includes(db.searchParams.get('sslmode')) ||
+      !db.username || !db.password) {
+    throw new Error('Stage requires a direct TLS Neon warehouse_stage database URL');
+  }
+  if (env.DATABASE_URL && env.DATABASE_URL !== env.STAGE_DATABASE_URL) {
+    throw new Error('Conflicting DATABASE_URL: refusing to start stage');
+  }
+  if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) {
+    throw new Error('A separate stage SESSION_SECRET of at least 32 characters is required');
+  }
+  if (!env.STAGE_ADMIN_PASSWORD || env.STAGE_ADMIN_PASSWORD.length < 16) {
+    throw new Error('STAGE_ADMIN_PASSWORD of at least 16 characters is required');
+  }
+  return { ...env, DATABASE_URL: env.STAGE_DATABASE_URL, NODE_ENV: 'production',
+    CORS_ORIGIN: 'https://stage.reservoir.pp.ua' };
+}
+
+function npm(args, env) {
+  const result = spawnSync('npm', args, { cwd: root, env, stdio: 'inherit' });
+  if (result.status !== 0) throw new Error('Stage build or migration failed');
+}
+
+async function start(env) {
+  if (!existsSync(resolve(webDist, 'index.html'))) throw new Error('Build the web app before starting stage');
+  Object.assign(process.env, env);
+  npm(['exec', '-w', 'apps/api', '--', 'prisma', 'db', 'migrate', '--no-advance-ref'], env);
+
+  const { db } = await import('./dist/prisma/db.js');
+  const { hashPassword } = await import('./dist/lib/crypto.js');
+  const email = 'stage-admin@warehouse.local';
+  const existing = await db.orm.public.User.select('id').where({ email }).first();
+  if (!existing) {
+    await db.orm.public.User.select('id').create({
+      email, name: 'Stage Admin', role: 'admin', isActive: true,
+      passwordHash: hashPassword(env.STAGE_ADMIN_PASSWORD),
+    });
+  }
+  const { createApp } = await import('./dist/app.js');
+  const { default: express } = await import('express');
+  const api = createApp();
+  const app = express();
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    next();
+  });
+  app.use((req, res, next) => {
+    if (req.path === '/api' || req.path.startsWith('/api/')) return api(req, res, next);
+    next();
+  });
+  app.use(express.static(webDist, { index: false }));
+  app.get(/.*/, (_req, res) => res.sendFile(resolve(webDist, 'index.html')));
+  app.use((_req, res) => res.sendStatus(404));
+  const port = Number(env.PORT || 10000);
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) throw new Error('Invalid PORT');
+  const server = app.listen(port, '0.0.0.0', () => console.log('Warehouse Stage ready'));
+  for (const signal of ['SIGTERM', 'SIGINT']) {
+    process.once(signal, () => server.close(() => {
+      db.close().then(() => process.exit(0), () => process.exit(1));
+    }));
+  }
+}
+
+async function main() {
+  const env = stageEnv();
+  if (process.argv[2] === 'build') npm(['run', 'build'], env);
+  else if (process.argv[2] === 'start') await start(env);
+  else throw new Error('Expected build or start');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main().catch(() => {
+    console.error('Stage startup failed; check stage configuration, build and migration logs.');
+    process.exit(1);
+  });
+}
