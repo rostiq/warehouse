@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { test } from 'node:test';
+import pg from 'pg';
+import { StockMoveWithRelationsDtoSchema, ItemWithRelationsDtoSchema } from '@warehouse/shared';
+
+const databaseUrl = process.env.WAREHOUSE_TEST_DATABASE_URL;
+assert.ok(databaseUrl, 'Set WAREHOUSE_TEST_DATABASE_URL to a disposable local PostgreSQL database');
+const database = new URL(databaseUrl);
+assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(database.hostname));
+assert.equal(database.pathname, '/warehouse_test');
+process.env.DATABASE_URL = databaseUrl;
+process.env.SESSION_SECRET = 'integration-test-only-secret';
+
+const { createApp } = await import('../../src/app.ts');
+const { db } = await import('../../src/prisma/db.ts');
+
+test('stock movement API persists valid transactions and rejects invalid ones', async (t) => {
+  const server = createApp().listen(0, '127.0.0.1');
+  t.after(async () => {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await db.close();
+  });
+  await once(server, 'listening');
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const base = `http://127.0.0.1:${address.port}/api`;
+  let cookie = '';
+
+  async function request(path, method = 'GET', body, expectedStatus = 200, authenticated = true) {
+    const response = await fetch(base + path, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(authenticated && cookie ? { Cookie: cookie } : {}) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const json = await response.json();
+    assert.equal(response.status, expectedStatus, JSON.stringify(json));
+    return { json, response };
+  }
+
+  const health = await request('/health');
+  assert.ok(health.response.headers.get('x-request-id'));
+  await request('/ready');
+  const openapi = (await request('/openapi.json')).json;
+  assert.equal(openapi.openapi, '3.1.0');
+  await request('/stock-moves', 'GET', undefined, 401, false);
+  const login = await request('/auth/login', 'POST', {
+    email: 'admin@warehouse.local', password: 'Admin12345!',
+  });
+  const setCookie = login.response.headers.get('set-cookie');
+  assert.ok(setCookie?.includes('HttpOnly'));
+  cookie = setCookie.split(';')[0];
+
+  const suffix = randomUUID();
+  const createLocation = async (name) => (await request('/locations', 'POST', {
+    name, code: `${name}-${suffix}`, type: 'warehouse',
+  }, 201)).json.location.id;
+  const source = await createLocation('source');
+  const destination = await createLocation('destination');
+  const item = (await request('/items', 'POST', {
+    name: 'Integration stock', sku: `IT-${suffix}`, unit: 'pcs', quantity: 10, locationId: source,
+  }, 201)).json.item;
+
+  async function move(fields, status = 201) {
+    return (await request('/stock-moves', 'POST', { itemId: item.id, ...fields }, status)).json;
+  }
+  async function verifyState(quantity, locationId, moves) {
+    const inventory = (await request('/items')).json.items;
+    const stored = ItemWithRelationsDtoSchema.parse(inventory.find((row) => row.id === item.id));
+    assert.equal(stored.quantity, quantity);
+    assert.equal(stored.locationId, locationId);
+    const history = (await request('/stock-moves')).json.stockMoves
+      .filter((row) => row.itemId === item.id).map((row) => StockMoveWithRelationsDtoSchema.parse(row));
+    assert.equal(history.length, moves);
+    assert.ok(history.every((row) => row.performedById === login.json.user.id));
+    return history;
+  }
+
+  const receipt = StockMoveWithRelationsDtoSchema.parse((await move({ quantity: 5, toLocationId: source })).stockMove);
+  assert.equal(receipt.quantity, 5);
+  assert.equal(receipt.fromLocationId, null);
+  await verifyState(15, source, 1);
+
+  await move({ quantity: 3, fromLocationId: source });
+  await verifyState(12, source, 2);
+
+  await move({ quantity: 12, fromLocationId: source, toLocationId: destination });
+  await verifyState(12, destination, 3);
+
+  await move({ quantity: 13, fromLocationId: destination }, 400);
+  await move({ quantity: 1, fromLocationId: source }, 400);
+  await move({ quantity: 0, fromLocationId: destination }, 400);
+  await move({ quantity: 1, fromLocationId: destination, toLocationId: destination }, 400);
+  await move({ quantity: 1, fromLocationId: destination, toLocationId: randomUUID() }, 404);
+  await verifyState(12, destination, 3);
+
+  const faultConnection = new pg.Client({ connectionString: databaseUrl });
+  await faultConnection.connect();
+  try {
+    await faultConnection.query(
+      `ALTER TABLE "StockMove" ADD CONSTRAINT warehouse_test_reject_note
+       CHECK (note IS DISTINCT FROM 'forced-rollback-test')`,
+    );
+    try {
+      await move({ quantity: 2, toLocationId: destination, note: 'forced-rollback-test' }, 500);
+      await verifyState(12, destination, 3);
+    } finally {
+      await faultConnection.query(
+        'ALTER TABLE "StockMove" DROP CONSTRAINT warehouse_test_reject_note',
+      );
+    }
+  } finally {
+    await faultConnection.end();
+  }
+
+  await move({ quantity: 12, fromLocationId: destination });
+  const history = await verifyState(0, destination, 4);
+  assert.ok(history.some((row) => row.id === receipt.id));
+});

@@ -1,0 +1,118 @@
+import { z } from 'zod';
+import {
+  CreateItemSchema,
+  CreateLocationSchema,
+  CreateStockMoveSchema,
+  CreateUserSchema,
+  ItemWithRelationsDtoSchema,
+  LocationDtoSchema,
+  LoginSchema,
+  StockMoveWithRelationsDtoSchema,
+  UserDtoSchema,
+} from '@warehouse/shared';
+
+function schema(value: z.ZodType, io: 'input' | 'output' = 'output') {
+  const { $schema: _dialect, ...result } = z.toJSONSchema(value, { io });
+  return result;
+}
+
+function ref(name: string) {
+  return { $ref: `#/components/schemas/${name}` };
+}
+
+function jsonResponse(description: string, name: string) {
+  return { description, content: { 'application/json': { schema: ref(name) } } };
+}
+
+function requestBody(name: string) {
+  return { required: true, content: { 'application/json': { schema: ref(name) } } };
+}
+
+function errors(...codes: number[]) {
+  const descriptions: Record<number, string> = {
+    400: 'Invalid request or domain rule violation',
+    401: 'Authentication required or invalid credentials',
+    403: 'Insufficient permissions or inactive account',
+    404: 'Related record not found',
+    409: 'Unique value already exists',
+    500: 'Internal server error',
+    503: 'Database unavailable',
+  };
+  return Object.fromEntries(codes.map((code) => [
+    String(code), jsonResponse(descriptions[code], 'Error'),
+  ]));
+}
+
+const anonymous = { security: [] };
+const queryParameters = [
+  { name: 'locationId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+  { name: 'search', in: 'query', schema: { type: 'string', minLength: 1, maxLength: 120 } },
+];
+
+export function createOpenApiDocument() {
+  return {
+    openapi: '3.1.0',
+    info: {
+      title: 'Warehouse ERP API',
+      version: '1.0.0',
+      description: 'Inventory catalog, location hierarchy, session authentication, and stock movement history.',
+    },
+    servers: [{ url: '/api' }],
+    security: [{ sessionCookie: [] }],
+    paths: {
+      '/health': { get: { ...anonymous, summary: 'Process liveness', responses: { 200: jsonResponse('Alive', 'Ok') } } },
+      '/ready': { get: { ...anonymous, summary: 'Database readiness', responses: { 200: jsonResponse('Ready', 'Ok'), ...errors(503) } } },
+      '/auth/login': { post: {
+        ...anonymous, summary: 'Create a session', requestBody: requestBody('Login'),
+        responses: {
+          200: { ...jsonResponse('Authenticated; sets httpOnly session cookie', 'UserResponse'),
+            headers: { 'Set-Cookie': { schema: { type: 'string' } } } },
+          ...errors(400, 401, 403, 500),
+        },
+      } },
+      '/auth/logout': { post: { ...anonymous, summary: 'Clear session cookie', responses: { 200: jsonResponse('Logged out', 'Ok') } } },
+      '/auth/me': { get: { summary: 'Current user', responses: { 200: jsonResponse('Current user', 'UserResponse'), ...errors(401, 500) } } },
+      '/users': {
+        get: { summary: 'List users (admin)', responses: { 200: jsonResponse('Users', 'UsersResponse'), ...errors(401, 403, 500) } },
+        post: { summary: 'Create user (admin)', requestBody: requestBody('CreateUser'), responses: { 201: jsonResponse('Created', 'UserResponse'), ...errors(400, 401, 403, 409, 500) } },
+      },
+      '/locations': {
+        get: { summary: 'List storage locations', responses: { 200: jsonResponse('Locations', 'LocationsResponse'), ...errors(401, 500) } },
+        post: { summary: 'Create location (admin or manager)', requestBody: requestBody('CreateLocation'), responses: { 201: jsonResponse('Created', 'LocationResponse'), ...errors(400, 401, 403, 404, 409, 500) } },
+      },
+      '/items': {
+        get: { summary: 'List inventory', parameters: queryParameters, responses: { 200: jsonResponse('Items', 'ItemsResponse'), ...errors(400, 401, 500) } },
+        post: { summary: 'Create item (admin or manager)', requestBody: requestBody('CreateItem'), responses: { 201: jsonResponse('Created', 'ItemResponse'), ...errors(400, 401, 403, 404, 409, 500) } },
+      },
+      '/stock-moves': {
+        get: { summary: 'List stock movement history', responses: { 200: jsonResponse('History', 'StockMovesResponse'), ...errors(401, 500) } },
+        post: {
+          summary: 'Record receipt, dispatch or transfer',
+          description: 'At least one endpoint is required; source and destination must differ. A dispatch or transfer cannot exceed available stock. A transfer changes the item location without changing its total quantity.',
+          requestBody: requestBody('CreateStockMove'),
+          responses: { 201: jsonResponse('Movement recorded', 'StockMoveResponse'), ...errors(400, 401, 403, 404, 500) },
+        },
+      },
+    },
+    components: {
+      securitySchemes: { sessionCookie: { type: 'apiKey', in: 'cookie', name: 'warehouse_session' } },
+      schemas: {
+        Login: schema(LoginSchema, 'input'),
+        CreateUser: schema(CreateUserSchema, 'input'),
+        CreateLocation: schema(CreateLocationSchema, 'input'),
+        CreateItem: schema(CreateItemSchema, 'input'),
+        CreateStockMove: schema(CreateStockMoveSchema, 'input'),
+        UserResponse: schema(z.object({ user: UserDtoSchema })),
+        UsersResponse: schema(z.object({ users: z.array(UserDtoSchema) })),
+        LocationResponse: schema(z.object({ location: LocationDtoSchema })),
+        LocationsResponse: schema(z.object({ locations: z.array(LocationDtoSchema) })),
+        ItemResponse: schema(z.object({ item: ItemWithRelationsDtoSchema })),
+        ItemsResponse: schema(z.object({ items: z.array(ItemWithRelationsDtoSchema) })),
+        StockMoveResponse: schema(z.object({ stockMove: StockMoveWithRelationsDtoSchema })),
+        StockMovesResponse: schema(z.object({ stockMoves: z.array(StockMoveWithRelationsDtoSchema) })),
+        Ok: schema(z.object({ ok: z.literal(true) })),
+        Error: schema(z.object({ error: z.string() })),
+      },
+    },
+  };
+}

@@ -138,7 +138,13 @@ CORS_ORIGIN="http://localhost:5173"
 
 ## Testing
 
-No test suite is configured yet (`npm test` is not implemented). Verify changes with the workspace build/typecheck and, for backend logic, a focused manual request against the local API.
+Run `npm test` for shared schema and API unit/contract tests. API tests live in
+`apps/api/test/unit` and `apps/api/test/integration`; shared contract tests live in
+`packages/shared/test`. Browser tests live in root `e2e/` with the Playwright
+configuration at the repository root. Integration and E2E tests require the
+disposable local `warehouse_test` database, as described in README.md. Never
+point these suites at a real inventory database or production account. Keep
+architecture decisions in `docs/adr/`.
 
 ## Performance
 
