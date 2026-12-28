@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { STOCK_MOVE_ERROR } from '@warehouse/shared';
 import { ApiError } from '@/lib/api-client';
 import type { Messages } from './messages';
 import { LANGUAGE, type Language } from './language.constants';
@@ -44,6 +45,8 @@ const ukrainianErrors = new Map<string, string>([
     'Insufficient stock: negative item quantity is not allowed',
     'Недостатньо запасів для проведення руху',
   ],
+  [STOCK_MOVE_ERROR.FULL_TRANSFER_REQUIRED, 'Переміщення можливе лише для всього залишку айтема'],
+  [STOCK_MOVE_ERROR.RECEIPT_LOCATION_MISMATCH, 'За наявності залишку надходження можливе лише в поточну локацію'],
   ['Quantity must be greater than 0', 'Кількість має бути більшою за нуль'],
   [
     'At least one of fromLocationId or toLocationId must be provided',

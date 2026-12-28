@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
-import { StockMoveWithRelationsDtoSchema, ItemWithRelationsDtoSchema } from '@warehouse/shared';
+import { STOCK_MOVE_ERROR, StockMoveWithRelationsDtoSchema, ItemWithRelationsDtoSchema } from '@warehouse/shared';
 
 const databaseUrl = process.env.WAREHOUSE_TEST_DATABASE_URL;
 assert.ok(databaseUrl, 'Set WAREHOUSE_TEST_DATABASE_URL to a disposable local PostgreSQL database');
@@ -128,6 +128,14 @@ test('stock movement API persists valid transactions and rejects invalid ones', 
   await move({ quantity: 3, fromLocationId: source });
   await verifyState(12, source, 2);
 
+  const partial = await move({ quantity: 3, fromLocationId: source, toLocationId: destination }, 400);
+  assert.equal(partial.error, STOCK_MOVE_ERROR.FULL_TRANSFER_REQUIRED);
+  await verifyState(12, source, 2);
+
+  const misplacedReceipt = await move({ quantity: 3, toLocationId: destination }, 400);
+  assert.equal(misplacedReceipt.error, STOCK_MOVE_ERROR.RECEIPT_LOCATION_MISMATCH);
+  await verifyState(12, source, 2);
+
   await move({ quantity: 12, fromLocationId: source, toLocationId: destination });
   await verifyState(12, destination, 3);
 
@@ -184,4 +192,9 @@ test('stock movement API persists valid transactions and rejects invalid ones', 
   const accepted = transfers.find(({ response }) => response.status === 201);
   assert.ok(accepted);
   await verifyState(4, accepted.json.stockMove.toLocationId, 8);
+
+  await move({ quantity: 4, fromLocationId: accepted.json.stockMove.toLocationId });
+  await verifyState(0, accepted.json.stockMove.toLocationId, 9);
+  await move({ quantity: 2, toLocationId: destination });
+  await verifyState(2, destination, 10);
 });

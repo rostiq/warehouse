@@ -33,7 +33,11 @@ test('authentication, stock receipt, persistence and logout', async ({ page, con
 
   await row.getByRole('button', { name: 'Рух', exact: true }).click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('#move-qty')).toHaveValue('10');
+  await expect(dialog.locator('#move-qty')).toHaveAttribute('readonly', '');
+  await expect(dialog.getByText('Переміщується весь залишок айтема.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Надходження', exact: true }).click();
+  await expect(dialog.locator('#move-qty')).toBeEditable();
   await dialog.locator('#move-qty').fill('3');
   const moveResponse = page.waitForResponse((response) =>
     response.url().endsWith('/api/stock-moves') && response.request().method() === 'POST');

@@ -42,11 +42,19 @@ export function StockMoveForm({
   const item = items.find((entry) => entry.id === itemId);
   const fromLocationId =
     mode === 'receipt' ? null : (source ?? item?.locationId);
-  const toLocationId = mode === 'dispatch' ? null : destination;
+  const isTransfer = mode === 'transfer';
+  const receiptWithStock = mode === 'receipt' && item !== undefined && item.quantity > 0;
+  const toLocationId =
+    mode === 'dispatch' ? null : receiptWithStock ? item.locationId : destination;
+  const moveQuantity = isTransfer ? String(item?.quantity ?? 0) : quantity;
   const locationOptions = locations.map(({ id, code, name }) => ({
     id,
     label: `${code} — ${name}`,
   }));
+
+  const destinationOptions = receiptWithStock
+    ? locationOptions.filter((option) => option.id === item.locationId)
+    : locationOptions;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,7 +68,7 @@ export function StockMoveForm({
       itemId: item?.id,
       fromLocationId,
       toLocationId,
-      quantity: Number(quantity),
+      quantity: Number(moveQuantity),
       note: note.trim() || undefined,
     });
     if (!parsed.success) {
@@ -138,8 +146,8 @@ export function StockMoveForm({
           />
           <MoveSelect
             label={t.destination}
-            options={locationOptions}
-            disabled={mode === 'dispatch'}
+            options={destinationOptions}
+            disabled={mode === 'dispatch' || receiptWithStock}
             placeholder={
               mode === 'dispatch' ? t.externalDispatch : t.chooseLocation
             }
@@ -154,12 +162,19 @@ export function StockMoveForm({
           <Input
             id="move-qty"
             type="number"
-            min="0.0001"
+            min={isTransfer ? undefined : '0.0001'}
             step="any"
-            value={quantity}
+            value={moveQuantity}
+            readOnly={isTransfer}
+            aria-describedby={isTransfer ? 'move-qty-hint' : undefined}
             onChange={(event) => setQuantity(event.target.value)}
             required
           />
+          {isTransfer && (
+            <p id="move-qty-hint" className="text-xs text-muted-foreground">
+              {t.fullTransferHint}
+            </p>
+          )}
         </div>
         <div className="space-y-1">
           <label htmlFor="move-note" className="block text-xs font-medium">
@@ -184,7 +199,7 @@ export function StockMoveForm({
       <FormDialogActions
         isPending={isPending}
         submitLabel={t.postMove}
-        submitDisabled={!item}
+        submitDisabled={!item || (isTransfer && item.quantity === 0)}
       />
     </form>
   );

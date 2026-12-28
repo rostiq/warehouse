@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from 'express';
-import { CreateStockMoveSchema } from '@warehouse/shared';
+import { CreateStockMoveSchema, STOCK_MOVE_ERROR } from '@warehouse/shared';
 import { requireAuth, requireRole } from '../middleware/auth.middleware.js';
 import { validateWithSchema } from '../middleware/validate.js';
 import {
@@ -50,6 +50,12 @@ stockMovesRouter.post(
           res.status(400).json({
             error: 'Item is not currently stored at the specified source location',
           });
+          return;
+        case 'full_transfer_required':
+          res.status(400).json({ error: STOCK_MOVE_ERROR.FULL_TRANSFER_REQUIRED });
+          return;
+        case 'receipt_location_mismatch':
+          res.status(400).json({ error: STOCK_MOVE_ERROR.RECEIPT_LOCATION_MISMATCH });
           return;
         case 'insufficient_stock':
           res.status(400).json({
