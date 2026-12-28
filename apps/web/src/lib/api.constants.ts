@@ -1,0 +1,16 @@
+export const API_BASE_URL = import.meta.env.VITE_API_URL ?? '';
+export const CONTENT_TYPE_HEADER = 'Content-Type';
+export const JSON_MEDIA_TYPE = 'application/json';
+
+export const HTTP_STATUS = { UNAUTHORIZED: 401 } as const;
+
+export const API_PATH = {
+  CURRENT_USER: '/api/auth/me',
+  LOGIN: '/api/auth/login',
+  LOGOUT: '/api/auth/logout',
+  DEMO_STATUS: '/api/demo/status',
+  DEMO_LOGIN: '/api/demo/login',
+  LOCATIONS: '/api/locations',
+  ITEMS: '/api/items',
+  STOCK_MOVES: '/api/stock-moves',
+} as const;
