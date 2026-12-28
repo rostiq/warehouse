@@ -1,17 +1,14 @@
 import type { LocationType } from '@warehouse/shared';
 
-export const storageKey = 'warehouse.language';
-export const languages = [
-  { code: 'uk', label: 'UA', name: 'Українська' },
-  { code: 'en', label: 'ENG', name: 'English' },
-] as const;
+import { LANGUAGE, type Language } from './language.constants';
+import { THEME, type Theme } from '@/lib/theme.constants';
 
-export type Language = (typeof languages)[number]['code'];
+export { languages, storageKey, type Language } from './language.constants';
 
 const uk = {
   language: 'Мова',
   theme: 'Тема інтерфейсу',
-  themeOptions: { light: 'Світла', dark: 'Темна', system: 'Системна' },
+  themeOptions: { [THEME.LIGHT]: 'Світла', [THEME.DARK]: 'Темна', [THEME.SYSTEM]: 'Системна' } satisfies Record<Theme, string>,
   title: 'Складський облік',
   close: 'Закрити',
   cancel: 'Скасувати',
@@ -123,7 +120,7 @@ export type Messages = typeof uk;
 const en: Messages = {
   language: 'Language',
   theme: 'Interface theme',
-  themeOptions: { light: 'Light', dark: 'Dark', system: 'System' },
+  themeOptions: { [THEME.LIGHT]: 'Light', [THEME.DARK]: 'Dark', [THEME.SYSTEM]: 'System' } satisfies Record<Theme, string>,
   title: 'Inventory management',
   close: 'Close',
   cancel: 'Cancel',
@@ -230,4 +227,4 @@ const en: Messages = {
   dispatch: 'Dispatch',
 };
 
-export const messages = { uk, en };
+export const messages = { [LANGUAGE.UK]: uk, [LANGUAGE.EN]: en } satisfies Record<Language, Messages>;
