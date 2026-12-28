@@ -9,6 +9,7 @@ import type { Scalars } from '@prisma/orm-postgres/family-contract/types';
 import { and, or } from '@prisma/orm-postgres/orm-client';
 import type { Models } from '../prisma/contract.d.js';
 import { db } from '../prisma/db.js';
+import { isUniqueConstraintViolation, UNIQUE_CONSTRAINT } from '../prisma/unique-constraint.js';
 import { toLocationSummaryDto } from './location-summary.js';
 
 type ItemWithRelationsRow = Scalars<Models.public_Item> & {
@@ -173,22 +174,29 @@ export async function createItem(
     parentItemSummary = parent;
   }
 
-  const created = await db.orm.public.Item.create({
-    sku: input.sku,
-    name: input.name,
-    unit: input.unit,
-    quantity: input.quantity,
-    locationId: input.locationId,
-    parentItemId,
-    createdById,
-  });
+  try {
+    const created = await db.orm.public.Item.create({
+      sku: input.sku,
+      name: input.name,
+      unit: input.unit,
+      quantity: input.quantity,
+      locationId: input.locationId,
+      parentItemId,
+      createdById,
+    });
 
-  return {
-    ok: true,
-    item: toItemWithRelationsDto({
-      ...created,
-      location,
-      parentItem: parentItemSummary,
-    }),
-  };
+    return {
+      ok: true,
+      item: toItemWithRelationsDto({
+        ...created,
+        location,
+        parentItem: parentItemSummary,
+      }),
+    };
+  } catch (error: unknown) {
+    if (isUniqueConstraintViolation(error, UNIQUE_CONSTRAINT.ITEM_SKU)) {
+      return { ok: false, reason: 'sku_taken' };
+    }
+    throw error;
+  }
 }
