@@ -1,3 +1,6 @@
+import { useEffect } from 'react';
+import { LandingPage } from '@/pages/landing/LandingPage';
+import { navigate, routes, usePathname } from './navigation';
 import { useLanguage } from '@/i18n/useLanguage';
 import { LoginPage } from '@/pages/login/LoginPage';
 import { Button } from '@/components/ui/button';
@@ -9,7 +12,26 @@ import { useSessionQuery, useDemoAvailabilityQuery } from '@/queries/warehouse-q
 function App() {
   const { t, language } = useLanguage();
   const sessionQuery = useSessionQuery();
-  const demoEnabled = useDemoAvailabilityQuery().data === true;
+  const demoQuery = useDemoAvailabilityQuery();
+  const demoEnabled = demoQuery.data === true;
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (pathname !== routes.landing && sessionQuery.isSuccess) {
+      navigate(sessionQuery.data ? routes.app : routes.login, true);
+    }
+  }, [pathname, sessionQuery.isSuccess, sessionQuery.data]);
+
+  if (pathname === routes.landing) {
+    return (
+      <LandingPage
+        signedIn={Boolean(sessionQuery.data)}
+        sessionPending={sessionQuery.isPending}
+        demoEnabled={demoEnabled}
+        demoPending={demoQuery.isPending}
+      />
+    );
+  }
 
   if (sessionQuery.isPending) {
     return (

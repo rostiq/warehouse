@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
 test('authentication, stock receipt, persistence and logout', async ({ page, context }) => {
-  await page.goto('/');
+  await page.goto('/login');
   await page.locator('#login-email').fill('admin@warehouse.local');
   await page.locator('#login-password').fill('incorrect-test-password');
   await page.getByRole('button', { name: 'Увійти в систему' }).click();
@@ -10,6 +10,7 @@ test('authentication, stock receipt, persistence and logout', async ({ page, con
 
   await page.locator('#login-password').fill('Admin12345!');
   await page.getByRole('button', { name: 'Увійти в систему' }).click();
+  await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole('button', { name: /Обліковий запис/ })).toBeVisible();
   const cookie = (await context.cookies()).find((entry) => entry.name === 'warehouse_session');
   expect(cookie?.httpOnly).toBe(true);
@@ -49,6 +50,7 @@ test('authentication, stock receipt, persistence and logout', async ({ page, con
   await page.getByRole('button', { name: /Обліковий запис/ }).click();
   await page.getByRole('button', { name: 'Вийти', exact: true }).click();
   await expect(page.locator('#login-email')).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
   await page.reload();
   await expect(page.locator('#login-email')).toBeVisible();
 });
@@ -72,7 +74,7 @@ test('warehouse panels fill desktop height and scroll independently; mobile stac
     expect(itemResponse.status()).toBe(201);
   }
 
-  await page.goto('/');
+  await page.goto('/app');
   const locationCard = page.locator('main [data-slot="card"]').filter({
     has: page.getByText('Локації складу', { exact: true }),
   });
@@ -116,7 +118,7 @@ test('normal API exposes no demo route or button', async ({ page }) => {
   expect((await page.request.post('/api/demo/login', {
     headers: { Origin: 'https://stage.reservoir.pp.ua' },
   })).status()).toBe(404);
-  await page.goto('/');
+  await page.goto('/app');
   await expect(page.locator('#login-email')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Спробувати демо' })).toHaveCount(0);
 });
@@ -144,7 +146,8 @@ test('Stage demo UI enters the shared admin session without sending a password',
     await route.fulfill({ json: { ok: true } });
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Спробувати демо' }).click();
+  await page.getByRole('button', { name: 'Спробувати демо' }).first().click();
+  await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByText('Демонстраційний режим', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /Обліковий запис.*Stage Admin/ })).toBeVisible();
   await page.reload();
@@ -152,4 +155,36 @@ test('Stage demo UI enters the shared admin session without sending a password',
   await page.getByRole('button', { name: /Обліковий запис/ }).click();
   await page.getByRole('button', { name: 'Вийти', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Спробувати демо' })).toBeVisible();
+});
+
+test('public landing is localized, responsive and links to sign-in and isolated Stage', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Твій склад. Під повним контролем.');
+  await expect(page.getByText('Ілюстративні дані', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Спробувати демо' }).first()).toHaveAttribute('href', 'https://stage.reservoir.pp.ua/');
+  await expect(page.locator('#login-email')).toHaveCount(0);
+  await page.getByRole('button', { name: 'EN', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your warehouse. Under full control.');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your warehouse. Under full control.');
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+  await page.getByRole('banner').getByRole('link', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.locator('#login-email')).toBeVisible();
+  await page.getByRole('link', { name: 'Back to home' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto('/app');
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.locator('#login-email')).toBeVisible();
+});
+
+test('public landing remains visible when the session service fails', async ({ page }) => {
+  await page.route('**/api/auth/me', (route) => route.fulfill({ status: 503, json: { error: 'Unavailable' } }));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Увійти' })).toBeVisible();
 });

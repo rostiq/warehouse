@@ -1,6 +1,7 @@
 import { useLanguage } from '@/i18n/useLanguage';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
-import { Warehouse } from 'lucide-react';
+import { landingMessages } from '@/i18n/landing';
+import { ArrowLeft, Warehouse } from 'lucide-react';
 import {
   Card,
   CardContent,
@@ -11,9 +12,12 @@ import {
 import { LoginForm } from '@/features/auth';
 
 export function LoginPage({ demoEnabled }: { demoEnabled: boolean }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-muted/40 p-4">
+      <a href="/" className="flex items-center gap-2 rounded text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2">
+        <ArrowLeft aria-hidden="true" className="size-4" />{landingMessages[language].back}
+      </a>
       <Card className="w-full max-w-md shadow-sm">
         <CardHeader className="space-y-2 border-b pb-4">
           <div className="flex items-center gap-2.5">
