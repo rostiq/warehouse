@@ -36,10 +36,10 @@ npm run dev -w apps/web
 
 ## Release Process
 
-Production deploys only from the `production` branch. Merging into `main` does not deploy.
+Production deploys only from the `production` branch. Merging into `main` triggers Stage after CI passes; it never deploys production. See [Stage environment](docs/stage.md).
 
 1. Work in `feat/*` or `fix/*` and open a PR to `main`.
-2. Merge the PR into `main` (checked, not deployed).
+2. Merge the PR into `main` (CI, then Stage deploy on Render).
 3. Release: open a PR `main` -> `production` and merge it. Northflank deploys both services.
 4. Rollback: revert the commit in `production`, or deploy a previous commit in the Northflank panel.
 
