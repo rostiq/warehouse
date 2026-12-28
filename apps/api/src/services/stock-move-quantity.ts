@@ -7,9 +7,15 @@ interface StockState {
 
 type Movement = Pick<CreateStockMoveInput, 'quantity' | 'fromLocationId' | 'toLocationId'>;
 
+export type StockTransitionFailureReason =
+  | 'insufficient_stock'
+  | 'to_location_not_found'
+  | 'full_transfer_required'
+  | 'receipt_location_mismatch';
+
 export type StockTransition =
   | { ok: true; quantity: number; locationId: string }
-  | { ok: false; reason: 'insufficient_stock' | 'to_location_not_found' };
+  | { ok: false; reason: StockTransitionFailureReason };
 
 export function calculateStockTransition(
   item: StockState,
@@ -19,6 +25,9 @@ export function calculateStockTransition(
   const to = movement.toLocationId ?? null;
 
   if (from === null && to !== null) {
+    if (item.quantity > 0 && to !== item.locationId) {
+      return { ok: false, reason: 'receipt_location_mismatch' };
+    }
     return { ok: true, quantity: item.quantity + movement.quantity, locationId: to };
   }
 
@@ -33,6 +42,10 @@ export function calculateStockTransition(
 
   if (to === null) {
     return { ok: true, quantity: remaining, locationId: item.locationId };
+  }
+
+  if (movement.quantity !== item.quantity) {
+    return { ok: false, reason: 'full_transfer_required' };
   }
 
   return { ok: true, quantity: item.quantity, locationId: to };

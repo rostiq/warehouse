@@ -9,7 +9,7 @@ import type { Scalars } from '@prisma/orm-postgres/family-contract/types';
 import type { Models } from '../prisma/contract.d.js';
 import { db } from '../prisma/db.js';
 import { toLocationSummaryDto } from './location-summary.js';
-import { calculateStockTransition } from './stock-move-quantity.js';
+import { calculateStockTransition, type StockTransitionFailureReason } from './stock-move-quantity.js';
 
 type StockMoveWithRelationsRow = Scalars<Models.public_StockMove> & {
   item: ItemSummaryDto | null;
@@ -28,10 +28,9 @@ export type CreateStockMoveResult =
       reason:
         | 'item_not_found'
         | 'from_location_not_found'
-        | 'to_location_not_found'
         | 'source_location_mismatch'
-        | 'insufficient_stock'
-        | 'user_not_found';
+        | 'user_not_found'
+        | StockTransitionFailureReason;
     };
 
 export function toStockMoveWithRelationsDto(

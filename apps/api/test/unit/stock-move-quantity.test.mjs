@@ -4,9 +4,19 @@ import { calculateStockTransition } from '../../src/services/stock-move-quantity
 
 const item = { quantity: 10, locationId: 'source' };
 
-test('receiving stock increases quantity and assigns destination', () => {
+test('receiving stock at its existing location increases quantity', () => {
+  assert.deepEqual(calculateStockTransition(item, { quantity: 3, toLocationId: 'source' }),
+    { ok: true, quantity: 13, locationId: 'source' });
+});
+
+test('an empty item may receive stock at another location', () => {
+  assert.deepEqual(calculateStockTransition({ ...item, quantity: 0 }, { quantity: 3, toLocationId: 'destination' }),
+    { ok: true, quantity: 3, locationId: 'destination' });
+});
+
+test('receiving into a different location cannot relocate an existing balance', () => {
   assert.deepEqual(calculateStockTransition(item, { quantity: 3, toLocationId: 'destination' }),
-    { ok: true, quantity: 13, locationId: 'destination' });
+    { ok: false, reason: 'receipt_location_mismatch' });
 });
 
 test('dispatch decreases quantity without changing location', () => {
@@ -23,6 +33,12 @@ test('transfer retains quantity and changes destination', () => {
   assert.deepEqual(calculateStockTransition(item, {
     quantity: 10, fromLocationId: 'source', toLocationId: 'destination',
   }), { ok: true, quantity: 10, locationId: 'destination' });
+});
+
+test('transfer must move the entire remaining balance', () => {
+  assert.deepEqual(calculateStockTransition(item, {
+    quantity: 3, fromLocationId: 'source', toLocationId: 'destination',
+  }), { ok: false, reason: 'full_transfer_required' });
 });
 
 test('dispatch and transfer reject insufficient stock', () => {
