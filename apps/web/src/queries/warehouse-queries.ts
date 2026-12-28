@@ -2,6 +2,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from '@tanstack/react-query';
 import type {
   CreateItemInput,
@@ -9,6 +10,7 @@ import type {
   CreateStockMoveInput,
   ItemsQueryInput,
   LoginInput,
+  UserDto,
 } from '@warehouse/shared';
 import {
   createItem,
@@ -24,9 +26,13 @@ import {
   logoutUser,
 } from '@/services/warehouse-api';
 
+const AUTH_QUERY_SEGMENT = 'auth';
+const SESSION_QUERY_OPTIONS = { retry: false, staleTime: 60_000 } as const;
+
 export const warehouseKeys = {
   all: ['warehouse'] as const,
-  auth: () => [...warehouseKeys.all, 'auth'] as const,
+  auth: () => [...warehouseKeys.all, AUTH_QUERY_SEGMENT] as const,
+  demoAvailability: () => ['stage-demo-availability'] as const,
   locations: () => [...warehouseKeys.all, 'locations'] as const,
   itemsRoot: () => [...warehouseKeys.all, 'items'] as const,
   items: (filters: ItemsQueryInput) =>
@@ -34,12 +40,15 @@ export const warehouseKeys = {
   stockMoves: () => [...warehouseKeys.all, 'stock-moves'] as const,
 };
 
+function cacheAuthenticatedUser(queryClient: QueryClient, user: UserDto) {
+  queryClient.setQueryData(warehouseKeys.auth(), user);
+}
+
 export function useSessionQuery() {
   return useQuery({
     queryKey: warehouseKeys.auth(),
     queryFn: fetchCurrentUser,
-    retry: false,
-    staleTime: 60_000,
+    ...SESSION_QUERY_OPTIONS,
   });
 }
 
@@ -48,18 +57,15 @@ export function useLoginMutation() {
 
   return useMutation({
     mutationFn: (input: LoginInput) => loginUser(input),
-    onSuccess: (user) => {
-      queryClient.setQueryData(warehouseKeys.auth(), user);
-    },
+    onSuccess: (user) => cacheAuthenticatedUser(queryClient, user),
   });
 }
 
 export function useDemoAvailabilityQuery() {
   return useQuery({
-    queryKey: ['stage-demo-availability'],
+    queryKey: warehouseKeys.demoAvailability(),
     queryFn: fetchDemoAvailability,
-    retry: false,
-    staleTime: 60_000,
+    ...SESSION_QUERY_OPTIONS,
   });
 }
 
@@ -67,7 +73,7 @@ export function useDemoLoginMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: loginDemo,
-    onSuccess: (user) => queryClient.setQueryData(warehouseKeys.auth(), user),
+    onSuccess: (user) => cacheAuthenticatedUser(queryClient, user),
   });
 }
 
@@ -80,7 +86,7 @@ export function useLogoutMutation() {
       queryClient.setQueryData(warehouseKeys.auth(), null);
       queryClient.removeQueries({
         queryKey: warehouseKeys.all,
-        predicate: (query) => query.queryKey[1] !== 'auth',
+        predicate: (query) => query.queryKey[1] !== AUTH_QUERY_SEGMENT,
       });
     },
   });
