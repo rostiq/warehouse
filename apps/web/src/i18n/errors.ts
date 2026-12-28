@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ApiError } from '@/lib/api-client';
-import type { Language, Messages } from './messages';
+import type { Messages } from './messages';
+import { LANGUAGE, type Language } from './language.constants';
 import { useLanguage } from './useLanguage';
 
 const ukrainianErrors = new Map<string, string>([
@@ -55,7 +56,7 @@ const ukrainianErrors = new Map<string, string>([
 ]);
 
 function translate(message: string, language: Language) {
-  return language === 'uk'
+  return language === LANGUAGE.UK
     ? (ukrainianErrors.get(message) ?? message)
     : message;
 }
@@ -83,7 +84,7 @@ export function useFormError() {
   const message =
     'error' in issue
       ? getErrorMessage(issue.error, language)
-      : issue.message && language === 'uk'
+      : issue.message && language === LANGUAGE.UK
         ? ukrainianErrors.get(issue.message)
         : issue.message;
   return { formError: message ?? t[issue.fallback], setFormError };

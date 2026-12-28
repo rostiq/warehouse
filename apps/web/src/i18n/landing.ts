@@ -1,7 +1,7 @@
-import type { Language } from './messages';
+import { LANGUAGE, type Language } from './language.constants';
 
 export const landingMessages = {
-  uk: {
+  [LANGUAGE.UK]: {
     navFeatures: 'Можливості',
     navWorkflow: 'Як це працює',
     login: 'Увійти',
@@ -50,7 +50,7 @@ export const landingMessages = {
     footer: 'Складський облік та управління запасами',
     language: 'Мова інтерфейсу',
   },
-  en: {
+  [LANGUAGE.EN]: {
     navFeatures: 'Features',
     navWorkflow: 'How it works',
     login: 'Sign in',
