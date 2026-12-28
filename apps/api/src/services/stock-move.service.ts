@@ -8,6 +8,7 @@ import type {
 import type { Scalars } from '@prisma/orm-postgres/family-contract/types';
 import type { Models } from '../prisma/contract.d.js';
 import { db } from '../prisma/db.js';
+import { toLocationSummaryDto } from './location-summary.js';
 import { calculateStockTransition } from './stock-move-quantity.js';
 
 type StockMoveWithRelationsRow = Scalars<Models.public_StockMove> & {
@@ -58,20 +59,10 @@ export function toStockMoveWithRelationsDto(
       unit: row.item.unit,
     },
     fromLocation: row.fromLocation
-      ? {
-          id: row.fromLocation.id,
-          code: row.fromLocation.code,
-          name: row.fromLocation.name,
-          type: row.fromLocation.type,
-        }
+      ? toLocationSummaryDto(row.fromLocation)
       : null,
     toLocation: row.toLocation
-      ? {
-          id: row.toLocation.id,
-          code: row.toLocation.code,
-          name: row.toLocation.name,
-          type: row.toLocation.type,
-        }
+      ? toLocationSummaryDto(row.toLocation)
       : null,
     performedBy: {
       id: row.performedBy.id,
