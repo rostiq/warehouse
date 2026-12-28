@@ -114,6 +114,7 @@ export async function createStockMove(
       'locationId',
     )
       .where({ id: input.itemId })
+      .forNoKeyUpdate()
       .first();
 
     if (!item) {
@@ -202,5 +203,5 @@ export async function createStockMove(
         performedBy: performer,
       }),
     };
-  });
+  }, { isolationLevel: 'ReadCommitted' });
 }

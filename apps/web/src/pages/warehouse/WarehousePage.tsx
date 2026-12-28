@@ -1,5 +1,5 @@
 import { useLanguage } from '@/i18n/useLanguage';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { UserDto } from '@warehouse/shared';
 import { ItemsPanel } from '@/features/items';
 import { LocationTreePanel } from '@/features/locations';
@@ -34,15 +34,12 @@ export function WarehousePage({ user }: WarehousePageProps) {
   const allItems = allItemsQuery.data ?? [];
   const filteredItems = filteredItemsQuery.data ?? [];
 
-  const selectedLocation = useMemo(
-    () => locations.find((loc) => loc.id === selectedLocationId) ?? null,
-    [locations, selectedLocationId],
-  );
+  const selectedLocation = locations.find((loc) => loc.id === selectedLocationId) ?? null;
 
   const canManage = canManageCatalog(user.role);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+    <div className="grid min-w-0 gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[320px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
       <LocationTreePanel
         locations={locations}
         isLoading={locationsQuery.isPending}

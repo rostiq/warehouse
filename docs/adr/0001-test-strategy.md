@@ -31,5 +31,5 @@ job.
 - Test data persists within the disposable database until it is discarded.
 - CI gains database and browser dependencies and therefore takes longer.
 - These checks cover sequential operations. An injected audit-write database constraint failure verifies that the stock
-  update is rolled back. Concurrent updates and partial transfers need dedicated
-  tests and are not claimed to be verified.
+  update is rolled back. Concurrent updates are now covered by [ADR 0003](0003-concurrent-stock-movements.md);
+  partial-transfer semantics still need a dedicated domain decision.

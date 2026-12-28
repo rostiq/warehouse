@@ -12,14 +12,14 @@ export function MainLayout({ user, children }: MainLayoutProps) {
   const logoutMutation = useLogoutMutation();
 
   return (
-    <div className="min-h-screen bg-muted/30">
+    <div className="min-h-dvh bg-muted/30 lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden">
       <MainHeader
         user={user}
         isLoggingOut={logoutMutation.isPending}
         onLogout={() => logoutMutation.mutate()}
       />
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
         {children}
       </main>
     </div>

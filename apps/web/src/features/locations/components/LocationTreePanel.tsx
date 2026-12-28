@@ -134,8 +134,8 @@ export function LocationTreePanel({
   const tree = useMemo(() => buildLocationTree(locations), [locations]);
 
   return (
-    <Card className="h-fit">
-      <CardHeader className="border-b">
+    <Card className="min-w-0 lg:min-h-0">
+      <CardHeader className="shrink-0 border-b">
         <div className="flex items-center gap-2">
           <FolderTree className="size-4 text-muted-foreground" />
           <CardTitle>{t.locations}</CardTitle>
@@ -156,7 +156,7 @@ export function LocationTreePanel({
         ) : null}
       </CardHeader>
 
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
         {isLoading ? (
           <p className="py-4 text-center text-xs text-muted-foreground">
             {t.loadingLocations}

@@ -144,7 +144,10 @@ Run `npm test` for shared schema and API unit/contract tests. API tests live in
 configuration at the repository root. Integration and E2E tests require the
 disposable local `warehouse_test` database, as described in README.md. Never
 point these suites at a real inventory database or production account. Keep
-architecture decisions in `docs/adr/`.
+architecture decisions in `docs/adr/`. Run `npm run lint -w apps/web -- --max-warnings=0`
+for frontend changes. Root TypeScript 6 is pinned for ESLint compatibility; API
+and shared retain TypeScript 7 in their own workspaces. Health monitor scripts
+and tests live in `scripts/` and `scripts/test/`.
 
 ## Performance
 

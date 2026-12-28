@@ -52,3 +52,61 @@ test('authentication, stock receipt, persistence and logout', async ({ page, con
   await page.reload();
   await expect(page.locator('#login-email')).toBeVisible();
 });
+
+test('warehouse panels fill desktop height and scroll independently; mobile stacks them', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const login = await page.request.post('/api/auth/login', {
+    data: { email: 'admin@warehouse.local', password: 'Admin12345!' },
+  });
+  expect(login.status()).toBe(200);
+  const suffix = randomUUID().slice(0, 8);
+  for (let index = 0; index < 28; index += 1) {
+    const locationResponse = await page.request.post('/api/locations', {
+      data: { code: `L-${suffix}-${index}`, name: `Layout location ${index}`, type: 'warehouse' },
+    });
+    expect(locationResponse.status()).toBe(201);
+    const { location } = await locationResponse.json();
+    const itemResponse = await page.request.post('/api/items', {
+      data: { sku: `LAY-${suffix}-${index}`, name: `Layout item ${index}`, unit: 'pcs', quantity: 1, locationId: location.id },
+    });
+    expect(itemResponse.status()).toBe(201);
+  }
+
+  await page.goto('/');
+  const locationCard = page.locator('main [data-slot="card"]').filter({
+    has: page.getByText('Локації складу', { exact: true }),
+  });
+  const itemsCard = page.locator('main [data-slot="card"]').filter({
+    has: page.getByText('Айтеми та вкладеність', { exact: true }),
+  });
+  await expect(locationCard).toBeVisible();
+  await expect(itemsCard).toBeVisible();
+  await expect(itemsCard.getByRole('row').filter({ hasText: `LAY-${suffix}-27` })).toBeAttached();
+  const left = await locationCard.boundingBox();
+  const right = await itemsCard.boundingBox();
+  expect(left).not.toBeNull();
+  expect(right).not.toBeNull();
+  expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(left.height - right.height)).toBeLessThanOrEqual(1);
+  expect(left.y + left.height).toBeGreaterThan(680);
+  expect(right.y + right.height).toBeLessThanOrEqual(720);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
+
+  const locationScroll = locationCard.locator('[data-slot="card-content"]');
+  const itemScroll = itemsCard.locator('[data-slot="card-content"] > div').last();
+  for (const scroll of [locationScroll, itemScroll]) {
+    await expect.poll(() => scroll.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+    await scroll.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+    expect(await scroll.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  }
+  await expect(itemsCard.getByPlaceholder('Пошук за SKU або назвою...')).toBeInViewport();
+  await expect(page.getByText('Айтеми та вкладеність', { exact: true })).toBeInViewport();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileLeft = await locationCard.boundingBox();
+  const mobileRight = await itemsCard.boundingBox();
+  expect(mobileLeft).not.toBeNull();
+  expect(mobileRight).not.toBeNull();
+  expect(mobileRight.y).toBeGreaterThanOrEqual(mobileLeft.y + mobileLeft.height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
