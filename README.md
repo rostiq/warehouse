@@ -42,3 +42,48 @@ Production deploys only from the `production` branch. Merging into `main` does n
 2. Merge the PR into `main` (checked, not deployed).
 3. Release: open a PR `main` -> `production` and merge it. Northflank deploys both services.
 4. Rollback: revert the commit in `production`, or deploy a previous commit in the Northflank panel.
+
+## Testing and quality gates
+
+```bash
+npm test                      # shared validation + API unit/contract tests
+npm run build                 # shared, API and web build/typecheck
+```
+
+Integration and browser tests use PostgreSQL 18 and a dedicated, disposable
+local database named `warehouse_test`. Do not use production credentials or
+data. Create the database locally, then run:
+
+```bash
+export WAREHOUSE_TEST_DATABASE_URL='postgresql://user:password@127.0.0.1:5432/warehouse_test'
+export DATABASE_URL="$WAREHOUSE_TEST_DATABASE_URL"
+npm exec -w apps/api -- prisma db migrate --no-advance-ref
+npm run db:seed -w apps/api
+npm run test:integration
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+Discard the test database when finished. Tests create unique fixtures and use the
+existing development seed account; never seed a real deployment. Pull-request
+CI provisions a fresh PostgreSQL service and runs the build plus unit,
+integration and Chromium browser tests. A failed browser run retains diagnostics
+as a GitHub Actions artifact. The Playwright report is also available locally
+via `npx playwright show-report`.
+
+## API reference and operations
+
+- `GET /api/openapi.json` — OpenAPI 3.1 contract (import the running API's URL or
+  downloaded JSON into Swagger-compatible tools).
+- `GET /api/health` — liveness, independent of PostgreSQL.
+- `GET /api/ready` — database readiness (HTTP 503 when unavailable).
+- HTTP responses carry `X-Request-Id`. JSON logs emit request ID, method, status
+  and duration in milliseconds, without request bodies, query strings or cookies.
+
+For deployment, configure the platform to check `/api/ready` and collect stdout
+and stderr. Alerting and external dashboards are deployment-level configuration,
+not installed by this application.
+
+Architecture decisions: [test strategy](docs/adr/0001-test-strategy.md) and
+[API contract and observability](docs/adr/0002-api-contract-and-observability.md).

@@ -8,6 +8,7 @@ import type {
 import type { Scalars } from '@prisma/orm-postgres/family-contract/types';
 import type { Models } from '../prisma/contract.d.js';
 import { db } from '../prisma/db.js';
+import { calculateStockTransition } from './stock-move-quantity.js';
 
 type StockMoveWithRelationsRow = Scalars<Models.public_StockMove> & {
   item: ItemSummaryDto | null;
@@ -167,31 +168,14 @@ export async function createStockMove(
       return { ok: false, reason: 'user_not_found' };
     }
 
-    let nextQuantity: number;
-    let nextLocationId: string;
-
-    if (fromLocationId === null && toLocationId !== null) {
-      nextQuantity = item.quantity + input.quantity;
-      nextLocationId = toLocationId;
-    } else if (fromLocationId !== null && toLocationId === null) {
-      nextQuantity = item.quantity - input.quantity;
-      if (nextQuantity < 0) {
-        return { ok: false, reason: 'insufficient_stock' };
-      }
-      nextLocationId = item.locationId;
-    } else if (fromLocationId !== null && toLocationId !== null) {
-      if (item.quantity - input.quantity < 0) {
-        return { ok: false, reason: 'insufficient_stock' };
-      }
-      nextQuantity = item.quantity;
-      nextLocationId = toLocationId;
-    } else {
-      return { ok: false, reason: 'to_location_not_found' };
+    const transition = calculateStockTransition(item, input);
+    if (!transition.ok) {
+      return transition;
     }
 
     await tx.orm.public.Item.where({ id: item.id }).update({
-      quantity: nextQuantity,
-      locationId: nextLocationId,
+      quantity: transition.quantity,
+      locationId: transition.locationId,
     });
 
     const createdMove = await tx.orm.public.StockMove.create({

@@ -5,6 +5,9 @@ import express, {
   type Request,
   type Response,
 } from 'express';
+import { createOpenApiDocument } from './lib/openapi.js';
+import { requestLog } from './middleware/request-log.js';
+import { db } from './prisma/db.js';
 import { authRouter } from './routes/auth.routes.js';
 import { itemsRouter } from './routes/items.routes.js';
 import { locationsRouter } from './routes/locations.routes.js';
@@ -13,6 +16,8 @@ import { usersRouter } from './routes/users.routes.js';
 
 export function createApp(): Express {
   const app = express();
+  const openApi = createOpenApiDocument();
+  app.use(requestLog);
 
   const corsOrigin = process.env.CORS_ORIGIN ?? 'http://localhost:5173';
   app.use(
@@ -26,6 +31,19 @@ export function createApp(): Express {
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.status(200).json({ ok: true });
+  });
+
+  app.get('/api/ready', async (_req: Request, res: Response) => {
+    try {
+      await db.orm.public.User.select('id').first();
+      res.status(200).json({ ok: true });
+    } catch {
+      res.status(503).json({ error: 'Database unavailable' });
+    }
+  });
+
+  app.get('/api/openapi.json', (_req: Request, res: Response) => {
+    res.status(200).json(openApi);
   });
 
   app.use('/api/auth', authRouter);
@@ -45,7 +63,11 @@ export function createApp(): Express {
         return;
       }
 
-      console.error('Unhandled API error:', err);
+      console.error(JSON.stringify({
+        event: 'unhandled_api_error',
+        requestId: res.locals.requestId,
+        errorType: err instanceof Error ? err.name : 'unknown',
+      }));
       res.status(500).json({ error: 'Internal server error' });
     },
   );
