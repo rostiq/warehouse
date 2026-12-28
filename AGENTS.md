@@ -12,7 +12,7 @@ Warehouse ERP is an Odoo-inspired Warehouse Management System (WMS). It runs as 
 - **Frontend (`apps/web`):** React 19, TypeScript (strict), Vite 8, Tailwind CSS 4, shadcn/ui (`@base-ui/react`), TanStack Query 5, lucide-react
 - **Backend (`apps/api`):** Express 5, TypeScript, Prisma 8 (`src/prisma/contract.prisma`), PostgreSQL (`pg`)
 - **Shared (`packages/shared`):** Zod 4 schemas and `z.infer` types
-- **Deployment:** Northflank (`europe-west`), production domain `https://reservoir.pp.ua`
+- **Deployment:** Stage on Render Free + Neon Free (Frankfurt), `https://stage.reservoir.pp.ua`; production on Northflank (`europe-west`), `https://reservoir.pp.ua`.
 
 ## Project Structure
 
@@ -203,17 +203,20 @@ and tests live in `scripts/` and `scripts/test/`.
 
 ## Git Strategy and Deployment
 
-Production deploys only from the `production` branch. Work in `feat/*` or `fix/*`, open a PR to `main`, and merge it. `main` is safe: it does not deploy.
+Stage deploys automatically from `main` on Render after CI checks pass. Production deploys only from `production` on Northflank. Work in `feat/*` or `fix/*` and open a PR to `main`.
 
 Release flow:
 
-1. Merge one or more PRs into `main`.
-2. Open a PR `main` -> `production` and merge it.
-3. Northflank deploys the new commit of `production` on both services (`warehouse`, `warehouse-web`) as combined services; CI+CD runs the root `npm run build`.
-4. Rollback: revert the commit in `production` (or deploy a previous commit in the Northflank panel).
+1. After successful CI and user approval, squash-merge feature/fix PRs into `main`.
+2. Verify main CI, the Render Stage deployment, and `/api/ready` at `https://stage.reservoir.pp.ua`. See `docs/stage.md` for configuration and verification.
+3. With separate user approval, open a release PR `main` -> `production` and merge using a merge commit.
+4. Northflank deploys the new commit of `production` on both services (`warehouse`, `warehouse-web`) as combined services; CI+CD runs the root `npm run build`.
+5. Rollback: revert the relevant commit through a PR, or with user approval deploy a previous commit in the corresponding hosting panel.
 
 Rules:
 - Never commit directly to `main` or `production`; always use a PR.
+- Stage uses its own Neon `warehouse_stage` database, credentials, and session secret. Never copy production data or secrets to Stage. Shared demo access is Stage-only.
+- Stage approval does not authorize a production release.
 - Do not push, deploy, or change external services without the user's permission.
 - Env: `API_ORIGIN` on `warehouse-web`; `DATABASE_URL`, `SESSION_SECRET`, `CORS_ORIGIN` on `warehouse`.
 - Domain `reservoir.pp.ua` is managed in Cloudflare (DNS only, not proxied) and routed through the `http` (8080) port of `warehouse-web`.
