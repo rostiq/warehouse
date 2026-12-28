@@ -249,3 +249,11 @@ test('invalid stored theme falls back to the live system preference', async ({ p
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
 });
+
+test('invalid stored language falls back to Ukrainian', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('warehouse.language', 'unsupported'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Твій склад. Під повним контролем.');
+});
