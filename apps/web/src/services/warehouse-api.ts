@@ -10,13 +10,14 @@ import type {
   UserDto,
 } from '@warehouse/shared';
 import { ApiError, apiRequest } from '@/lib/api-client';
+import { API_PATH, HTTP_STATUS } from '@/lib/api.constants';
 
 export async function fetchCurrentUser(): Promise<UserDto | null> {
   try {
-    const data = await apiRequest<{ user: UserDto }>('/api/auth/me');
+    const data = await apiRequest<{ user: UserDto }>(API_PATH.CURRENT_USER);
     return data.user;
   } catch (error: unknown) {
-    if (error instanceof ApiError && error.status === 401) {
+    if (error instanceof ApiError && error.status === HTTP_STATUS.UNAUTHORIZED) {
       return null;
     }
     throw error;
@@ -24,7 +25,7 @@ export async function fetchCurrentUser(): Promise<UserDto | null> {
 }
 
 export async function loginUser(input: LoginInput): Promise<UserDto> {
-  const data = await apiRequest<{ user: UserDto }>('/api/auth/login', {
+  const data = await apiRequest<{ user: UserDto }>(API_PATH.LOGIN, {
     method: 'POST',
     body: JSON.stringify(input),
   });
@@ -33,7 +34,7 @@ export async function loginUser(input: LoginInput): Promise<UserDto> {
 
 export async function fetchDemoAvailability(): Promise<boolean> {
   try {
-    const data = await apiRequest<{ enabled: boolean }>('/api/demo/status');
+    const data = await apiRequest<{ enabled: boolean }>(API_PATH.DEMO_STATUS);
     return data?.enabled === true;
   } catch {
     // Normal deployments do not expose the demo endpoint.
@@ -42,29 +43,29 @@ export async function fetchDemoAvailability(): Promise<boolean> {
 }
 
 export async function loginDemo(): Promise<UserDto> {
-  await apiRequest<{ ok: boolean }>('/api/demo/login', { method: 'POST' });
+  await apiRequest<{ ok: boolean }>(API_PATH.DEMO_LOGIN, { method: 'POST' });
   const user = await fetchCurrentUser();
   if (!user) {
-    throw new ApiError(401, 'Demo unavailable');
+    throw new ApiError(HTTP_STATUS.UNAUTHORIZED, 'Demo unavailable');
   }
   return user;
 }
 
 export async function logoutUser(): Promise<void> {
-  await apiRequest<{ ok: boolean }>('/api/auth/logout', {
+  await apiRequest<{ ok: boolean }>(API_PATH.LOGOUT, {
     method: 'POST',
   });
 }
 
 export async function fetchLocations(): Promise<LocationDto[]> {
-  const data = await apiRequest<{ locations: LocationDto[] }>('/api/locations');
+  const data = await apiRequest<{ locations: LocationDto[] }>(API_PATH.LOCATIONS);
   return data.locations;
 }
 
 export async function createLocation(
   input: CreateLocationInput,
 ): Promise<LocationDto> {
-  const data = await apiRequest<{ location: LocationDto }>('/api/locations', {
+  const data = await apiRequest<{ location: LocationDto }>(API_PATH.LOCATIONS, {
     method: 'POST',
     body: JSON.stringify(input),
   });
@@ -83,7 +84,7 @@ export async function fetchItems(
   }
 
   const query = params.toString();
-  const path = query ? `/api/items?${query}` : '/api/items';
+  const path = query ? `${API_PATH.ITEMS}?${query}` : API_PATH.ITEMS;
   const data = await apiRequest<{ items: ItemWithRelationsDto[] }>(path);
   return data.items;
 }
@@ -91,7 +92,7 @@ export async function fetchItems(
 export async function createItem(
   input: CreateItemInput,
 ): Promise<ItemWithRelationsDto> {
-  const data = await apiRequest<{ item: ItemWithRelationsDto }>('/api/items', {
+  const data = await apiRequest<{ item: ItemWithRelationsDto }>(API_PATH.ITEMS, {
     method: 'POST',
     body: JSON.stringify(input),
   });
@@ -100,7 +101,7 @@ export async function createItem(
 
 export async function fetchStockMoves(): Promise<StockMoveWithRelationsDto[]> {
   const data = await apiRequest<{ stockMoves: StockMoveWithRelationsDto[] }>(
-    '/api/stock-moves',
+    API_PATH.STOCK_MOVES,
   );
   return data.stockMoves;
 }
@@ -109,7 +110,7 @@ export async function createStockMove(
   input: CreateStockMoveInput,
 ): Promise<StockMoveWithRelationsDto> {
   const data = await apiRequest<{ stockMove: StockMoveWithRelationsDto }>(
-    '/api/stock-moves',
+    API_PATH.STOCK_MOVES,
     {
       method: 'POST',
       body: JSON.stringify(input),
