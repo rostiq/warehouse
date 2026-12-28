@@ -136,6 +136,53 @@ CORS_ORIGIN="http://localhost:5173"
 - Define schemas with Zod; export `z.infer<typeof Schema>` types next to them.
 - Be explicit about optional and nullable fields and validation limits.
 
+## Code Quality and Engineering Principles
+
+### Single Source of Truth (SSOT)
+- Define reusable domain values, configuration constants, statuses, roles, and supported options in a single authoritative location.
+- Derive TypeScript types from constant definitions whenever possible.
+- Reuse existing constants instead of duplicating literal values.
+- Keep shared frontend and backend domain definitions in the shared package.
+
+### Don't Repeat Yourself (DRY)
+- Avoid duplicating business logic, validation rules, and configuration values.
+- Extract reusable logic into appropriately scoped functions, hooks, or modules.
+- Do not introduce abstractions solely to eliminate incidental duplication.
+
+### Type Safety
+- Prefer `as const`, union types, and type guards over loosely typed strings.
+- Derive types from existing definitions rather than maintaining parallel declarations.
+- Validate external data at application boundaries.
+- Avoid unnecessary type assertions and `any`.
+
+### No Magic Values
+- Extract meaningful repeated strings and numbers into descriptive constants.
+- Centralize default values, limits, timeouts, storage keys, and configuration parameters.
+- Use semantic design tokens instead of hardcoded colors in UI components.
+- Keep obvious, local, and context-independent literals inline when extraction provides no meaningful benefit.
+
+### KISS and YAGNI
+- Prefer simple, readable, and maintainable solutions.
+- Avoid premature abstraction and unnecessary dependencies.
+- Do not implement functionality without a current requirement.
+- Balance consistency and reusability against implementation complexity.
+
+### Refactoring Policy
+- Before introducing new constants, types, or utilities, check whether equivalent definitions already exist.
+- Improve duplicated logic when modifying related code.
+- Avoid unrelated refactoring within feature or bug-fix pull requests.
+- Preserve existing behavior unless a behavioral change is explicitly required.
+- Cover refactored logic with appropriate automated tests.
+
+### Definition of Done
+Before submitting a pull request, verify that:
+- Domain values have a single source of truth.
+- No unnecessary duplication or magic values have been introduced.
+- Type safety is preserved.
+- Existing architectural boundaries are respected.
+- The implementation is not unnecessarily complex.
+- All required lint, build, and automated tests pass.
+
 ## Testing
 
 Run `npm test` for shared schema and API unit/contract tests. API tests live in
