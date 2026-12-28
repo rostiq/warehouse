@@ -1,3 +1,4 @@
+import { API_ERROR_CODE, createApiErrorResponse } from '@warehouse/shared';
 import cors from 'cors';
 import express, {
   type Express,
@@ -38,7 +39,7 @@ export function createApp(): Express {
       await db.orm.public.User.select('id').first();
       res.status(200).json({ ok: true });
     } catch {
-      res.status(503).json({ error: 'Database unavailable' });
+      res.status(503).json(createApiErrorResponse(API_ERROR_CODE.DATABASE_UNAVAILABLE));
     }
   });
 
@@ -53,13 +54,13 @@ export function createApp(): Express {
   app.use('/api/stock-moves', stockMovesRouter);
 
   app.use((_req: Request, res: Response) => {
-    res.status(404).json({ error: 'Not found' });
+    res.status(404).json(createApiErrorResponse(API_ERROR_CODE.NOT_FOUND));
   });
 
   app.use(
     (err: unknown, _req: Request, res: Response, _next: NextFunction): void => {
       if (err instanceof SyntaxError && 'body' in err) {
-        res.status(400).json({ error: 'Invalid JSON payload' });
+        res.status(400).json(createApiErrorResponse(API_ERROR_CODE.INVALID_JSON));
         return;
       }
 
@@ -68,7 +69,7 @@ export function createApp(): Express {
         requestId: res.locals.requestId,
         errorType: err instanceof Error ? err.name : 'unknown',
       }));
-      res.status(500).json({ error: 'Internal server error' });
+      res.status(500).json(createApiErrorResponse(API_ERROR_CODE.INTERNAL_ERROR));
     },
   );
 

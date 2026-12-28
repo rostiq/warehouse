@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
-import { STOCK_MOVE_ERROR, StockMoveWithRelationsDtoSchema, ItemWithRelationsDtoSchema } from '@warehouse/shared';
+import { API_ERROR_CODE, ApiErrorResponseSchema, STOCK_MOVE_ERROR, StockMoveWithRelationsDtoSchema, ItemWithRelationsDtoSchema } from '@warehouse/shared';
 
 const databaseUrl = process.env.WAREHOUSE_TEST_DATABASE_URL;
 assert.ok(databaseUrl, 'Set WAREHOUSE_TEST_DATABASE_URL to a disposable local PostgreSQL database');
@@ -47,7 +47,15 @@ test('stock movement API persists valid transactions and rejects invalid ones', 
   await request('/ready');
   const openapi = (await request('/openapi.json')).json;
   assert.equal(openapi.openapi, '3.1.0');
-  await request('/stock-moves', 'GET', undefined, 401, false);
+  const unauthorized = await request('/stock-moves', 'GET', undefined, 401, false);
+  assert.equal(ApiErrorResponseSchema.parse(unauthorized.json).code, API_ERROR_CODE.AUTH_REQUIRED);
+  const invalid = await request('/auth/login', 'POST', { email: 'bad', password: '' }, 400, false);
+  const validationError = ApiErrorResponseSchema.parse(invalid.json);
+  assert.equal(validationError.code, API_ERROR_CODE.VALIDATION_FAILED);
+  assert.ok(validationError.error.fieldErrors.email.length);
+  const badJson = await fetch(base + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{' });
+  assert.equal(badJson.status, 400);
+  assert.equal(ApiErrorResponseSchema.parse(await badJson.json()).code, API_ERROR_CODE.INVALID_JSON);
   const login = await request('/auth/login', 'POST', {
     email: 'admin@warehouse.local', password: 'Admin12345!',
   });
@@ -130,10 +138,12 @@ test('stock movement API persists valid transactions and rejects invalid ones', 
 
   const partial = await move({ quantity: 3, fromLocationId: source, toLocationId: destination }, 400);
   assert.equal(partial.error, STOCK_MOVE_ERROR.FULL_TRANSFER_REQUIRED);
+  assert.equal(ApiErrorResponseSchema.parse(partial).code, API_ERROR_CODE.FULL_TRANSFER_REQUIRED);
   await verifyState(12, source, 2);
 
   const misplacedReceipt = await move({ quantity: 3, toLocationId: destination }, 400);
   assert.equal(misplacedReceipt.error, STOCK_MOVE_ERROR.RECEIPT_LOCATION_MISMATCH);
+  assert.equal(ApiErrorResponseSchema.parse(misplacedReceipt).code, API_ERROR_CODE.RECEIPT_LOCATION_MISMATCH);
   await verifyState(12, source, 2);
 
   await move({ quantity: 12, fromLocationId: source, toLocationId: destination });

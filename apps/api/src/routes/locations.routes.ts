@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from 'express';
-import { CreateLocationSchema } from '@warehouse/shared';
+import { CreateLocationSchema, API_ERROR_CODE, createApiErrorResponse, createValidationErrorResponse } from '@warehouse/shared';
 import { requireAuth, requireRole } from '../middleware/auth.middleware.js';
 import { validateWithSchema } from '../middleware/validate.js';
 import { createLocation, listLocations } from '../services/location.service.js';
@@ -19,18 +19,18 @@ locationsRouter.post(
   async (req: Request, res: Response): Promise<void> => {
     const validation = validateWithSchema(CreateLocationSchema, req.body);
     if (!validation.ok) {
-      res.status(400).json({ error: validation.error });
+      res.status(400).json(createValidationErrorResponse(validation.error));
       return;
     }
 
     const result = await createLocation(validation.data);
     if (!result.ok) {
       if (result.reason === 'code_taken') {
-        res.status(409).json({ error: 'Location code already exists' });
+        res.status(409).json(createApiErrorResponse(API_ERROR_CODE.LOCATION_CODE_TAKEN));
         return;
       }
 
-      res.status(404).json({ error: 'Parent location not found' });
+      res.status(404).json(createApiErrorResponse(API_ERROR_CODE.PARENT_LOCATION_NOT_FOUND));
       return;
     }
 

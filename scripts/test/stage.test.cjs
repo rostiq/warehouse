@@ -67,6 +67,7 @@ test('stage demo registers only with isolated configuration and issues a limited
     { origin: 'https://stage.reservoir.pp.ua', 'sec-fetch-site': 'cross-site' }]) {
     const rejected = await request('POST', '/api/demo/login', headers);
     assert.equal(rejected.status, 403);
+    assert.equal(rejected.body.code, 'DEMO_UNAVAILABLE');
     assert.equal(rejected.cookie, undefined);
   }
   assert.equal(lookupCount, 0);
@@ -85,6 +86,7 @@ test('stage demo registers only with isolated configuration and issues a limited
     admin = invalid;
     const rejected = await request('POST', '/api/demo/login', origin);
     assert.equal(rejected.status, 503);
+    assert.equal(rejected.body.code, 'DEMO_UNAVAILABLE');
     assert.equal(rejected.cookie, undefined);
   }
   assert.equal(signed.length, 2);

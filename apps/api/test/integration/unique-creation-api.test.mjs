@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
+import { API_ERROR_CODE, ApiErrorResponseSchema } from '@warehouse/shared';
 
 const databaseUrl = process.env.WAREHOUSE_TEST_DATABASE_URL;
 assert.ok(databaseUrl, 'Set WAREHOUSE_TEST_DATABASE_URL to a disposable local PostgreSQL database');
@@ -48,7 +49,7 @@ test('competing creates return one success and one domain conflict', async (t) =
   assert.equal(setupLocation.response.status, 201);
   const locationId = setupLocation.json.location.id;
 
-  async function compete({ path, first, second = first, insertSql, insertParams, error, listKey, field, value }) {
+  async function compete({ path, first, second = first, insertSql, insertParams, error, code: errorCode, listKey, field, value }) {
     const blocker = new pg.Client({ connectionString: databaseUrl });
     await blocker.connect();
     let requests;
@@ -81,7 +82,9 @@ test('competing creates return one success and one domain conflict', async (t) =
       return entry.value;
     });
     assert.deepEqual(results.map(({ response }) => response.status).sort(), [201, 409]);
-    assert.equal(results.find(({ response }) => response.status === 409).json.error, error);
+    const conflict = ApiErrorResponseSchema.parse(results.find(({ response }) => response.status === 409).json);
+    assert.equal(conflict.error, error);
+    assert.equal(conflict.code, errorCode);
     const listed = await request(path);
     assert.equal(listed.response.status, 200);
     const records = listed.json[listKey].filter((record) => record[field] === value);
@@ -90,6 +93,7 @@ test('competing creates return one success and one domain conflict', async (t) =
     const duplicate = await request(path, 'POST', first);
     assert.equal(duplicate.response.status, 409);
     assert.equal(duplicate.json.error, error);
+    assert.equal(ApiErrorResponseSchema.parse(duplicate.json).code, errorCode);
   }
 
   const code = `duplicate-${suffix}`;
@@ -97,7 +101,7 @@ test('competing creates return one success and one domain conflict', async (t) =
     path: '/locations', first: { code, name: 'Duplicate location', type: 'warehouse' },
     insertSql: 'INSERT INTO "Location" ("id", "code", "name", "type", "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, now(), now())',
     insertParams: [randomUUID(), code, 'Uncommitted location', 'warehouse'],
-    error: 'Location code already exists', listKey: 'locations', field: 'code', value: code,
+    error: 'Location code already exists', code: API_ERROR_CODE.LOCATION_CODE_TAKEN, listKey: 'locations', field: 'code', value: code,
   });
 
   const sku = `duplicate-${suffix}`;
@@ -105,7 +109,7 @@ test('competing creates return one success and one domain conflict', async (t) =
     path: '/items', first: { sku, name: 'Duplicate item', unit: 'pcs', quantity: 1, locationId },
     insertSql: 'INSERT INTO "Item" ("id", "sku", "name", "unit", "quantity", "locationId", "createdById", "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $5, $6, $7, now(), now())',
     insertParams: [randomUUID(), sku, 'Uncommitted item', 'pcs', 1, locationId, adminId],
-    error: 'Item SKU already exists', listKey: 'items', field: 'sku', value: sku,
+    error: 'Item SKU already exists', code: API_ERROR_CODE.SKU_TAKEN, listKey: 'items', field: 'sku', value: sku,
   });
 
   const email = `duplicate-${suffix}@example.com`;
@@ -114,6 +118,6 @@ test('competing creates return one success and one domain conflict', async (t) =
     path: '/users', first: user, second: { ...user, email: email.toUpperCase() },
     insertSql: 'INSERT INTO "User" ("id", "email", "name", "passwordHash", "role", "isActive", "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $5, $6, now(), now())',
     insertParams: [randomUUID(), email, 'Uncommitted user', 'unused-test-hash', 'staff', true],
-    error: 'User with this email already exists', listKey: 'users', field: 'email', value: email,
+    error: 'User with this email already exists', code: API_ERROR_CODE.EMAIL_TAKEN, listKey: 'users', field: 'email', value: email,
   });
 });

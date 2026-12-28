@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  ApiErrorResponseSchema,
   CreateItemSchema,
   CreateLocationSchema,
   CreateStockMoveSchema,
@@ -116,7 +117,7 @@ export function createOpenApiDocument() {
         StockMoveResponse: schema(StockMoveResponseSchema),
         StockMovesResponse: schema(StockMovesResponseSchema),
         Ok: schema(OkResponseSchema),
-        Error: schema(z.object({ error: z.string() })),
+        Error: schema(ApiErrorResponseSchema),
       },
     },
   };

@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from 'express';
-import { CreateStockMoveSchema, STOCK_MOVE_ERROR } from '@warehouse/shared';
+import { CreateStockMoveSchema, API_ERROR_CODE, createApiErrorResponse, createValidationErrorResponse } from '@warehouse/shared';
 import { requireAuth, requireRole } from '../middleware/auth.middleware.js';
 import { validateWithSchema } from '../middleware/validate.js';
 import {
@@ -21,13 +21,13 @@ stockMovesRouter.post(
   requireRole('admin', 'manager', 'staff'),
   async (req: Request, res: Response): Promise<void> => {
     if (!req.user) {
-      res.status(401).json({ error: 'Authentication required' });
+      res.status(401).json(createApiErrorResponse(API_ERROR_CODE.AUTH_REQUIRED));
       return;
     }
 
     const validation = validateWithSchema(CreateStockMoveSchema, req.body);
     if (!validation.ok) {
-      res.status(400).json({ error: validation.error });
+      res.status(400).json(createValidationErrorResponse(validation.error));
       return;
     }
 
@@ -35,32 +35,28 @@ stockMovesRouter.post(
     if (!result.ok) {
       switch (result.reason) {
         case 'item_not_found':
-          res.status(404).json({ error: 'Item not found' });
+          res.status(404).json(createApiErrorResponse(API_ERROR_CODE.ITEM_NOT_FOUND));
           return;
         case 'from_location_not_found':
-          res.status(404).json({ error: 'Source location not found' });
+          res.status(404).json(createApiErrorResponse(API_ERROR_CODE.SOURCE_LOCATION_NOT_FOUND));
           return;
         case 'to_location_not_found':
-          res.status(404).json({ error: 'Destination location not found' });
+          res.status(404).json(createApiErrorResponse(API_ERROR_CODE.DESTINATION_LOCATION_NOT_FOUND));
           return;
         case 'user_not_found':
-          res.status(401).json({ error: 'Performing user not found' });
+          res.status(401).json(createApiErrorResponse(API_ERROR_CODE.PERFORMER_NOT_FOUND));
           return;
         case 'source_location_mismatch':
-          res.status(400).json({
-            error: 'Item is not currently stored at the specified source location',
-          });
+          res.status(400).json(createApiErrorResponse(API_ERROR_CODE.SOURCE_LOCATION_MISMATCH));
           return;
         case 'full_transfer_required':
-          res.status(400).json({ error: STOCK_MOVE_ERROR.FULL_TRANSFER_REQUIRED });
+          res.status(400).json(createApiErrorResponse(API_ERROR_CODE.FULL_TRANSFER_REQUIRED));
           return;
         case 'receipt_location_mismatch':
-          res.status(400).json({ error: STOCK_MOVE_ERROR.RECEIPT_LOCATION_MISMATCH });
+          res.status(400).json(createApiErrorResponse(API_ERROR_CODE.RECEIPT_LOCATION_MISMATCH));
           return;
         case 'insufficient_stock':
-          res.status(400).json({
-            error: 'Insufficient stock: negative item quantity is not allowed',
-          });
+          res.status(400).json(createApiErrorResponse(API_ERROR_CODE.INSUFFICIENT_STOCK));
           return;
       }
     }
