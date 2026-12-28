@@ -110,3 +110,46 @@ test('warehouse panels fill desktop height and scroll independently; mobile stac
   expect(mobileRight.y).toBeGreaterThanOrEqual(mobileLeft.y + mobileLeft.height);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test('normal API exposes no demo route or button', async ({ page }) => {
+  expect((await page.request.get('/api/demo/status')).status()).toBe(404);
+  expect((await page.request.post('/api/demo/login', {
+    headers: { Origin: 'https://stage.reservoir.pp.ua' },
+  })).status()).toBe(404);
+  await page.goto('/');
+  await expect(page.locator('#login-email')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Спробувати демо' })).toHaveCount(0);
+});
+
+test('Stage demo UI enters the shared admin session without sending a password', async ({ page }) => {
+  let signedIn = false;
+  const user = { id: 'stage-fixture', email: 'stage-admin@warehouse.local',
+    name: 'Stage Admin', role: 'admin', isActive: true,
+    createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' };
+  await page.route('**/api/demo/status', (route) => route.fulfill({ json: { enabled: true } }));
+  await page.route('**/api/demo/login', async (route) => {
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().postData()).toBeNull();
+    signedIn = true;
+    await route.fulfill({ json: { ok: true } });
+  });
+  await page.route('**/api/auth/me', (route) => signedIn
+    ? route.fulfill({ json: { user } })
+    : route.fulfill({ status: 401, json: { error: 'Authentication required' } }));
+  await page.route('**/api/locations', (route) => route.fulfill({ json: { locations: [] } }));
+  await page.route('**/api/items**', (route) => route.fulfill({ json: { items: [] } }));
+  await page.route('**/api/stock-moves', (route) => route.fulfill({ json: { stockMoves: [] } }));
+  await page.route('**/api/auth/logout', async (route) => {
+    signedIn = false;
+    await route.fulfill({ json: { ok: true } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Спробувати демо' }).click();
+  await expect(page.getByText('Демонстраційний режим', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Обліковий запис.*Stage Admin/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Демонстраційний режим', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /Обліковий запис/ }).click();
+  await page.getByRole('button', { name: 'Вийти', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Спробувати демо' })).toBeVisible();
+});

@@ -9,6 +9,7 @@ const ukrainianErrors = new Map<string, string>([
     'Password must be at least 8 characters',
     'Пароль має містити щонайменше 8 символів',
   ],
+  ['Demo unavailable', 'Деморежим наразі недоступний'],
   ['Invalid email or password', 'Неправильна електронна адреса або пароль'],
   ['Account is deactivated', 'Обліковий запис деактивовано'],
   ['Authentication required', 'Увійдіть у систему'],

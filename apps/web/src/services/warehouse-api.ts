@@ -31,6 +31,25 @@ export async function loginUser(input: LoginInput): Promise<UserDto> {
   return data.user;
 }
 
+export async function fetchDemoAvailability(): Promise<boolean> {
+  try {
+    const data = await apiRequest<{ enabled: boolean }>('/api/demo/status');
+    return data?.enabled === true;
+  } catch {
+    // Normal deployments do not expose the demo endpoint.
+    return false;
+  }
+}
+
+export async function loginDemo(): Promise<UserDto> {
+  await apiRequest<{ ok: boolean }>('/api/demo/login', { method: 'POST' });
+  const user = await fetchCurrentUser();
+  if (!user) {
+    throw new ApiError(401, 'Demo unavailable');
+  }
+  return user;
+}
+
 export async function logoutUser(): Promise<void> {
   await apiRequest<{ ok: boolean }>('/api/auth/logout', {
     method: 'POST',

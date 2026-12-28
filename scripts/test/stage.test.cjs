@@ -28,3 +28,64 @@ test('stage accepts only isolated TLS database configuration', async () => {
     assert.throws(() => stageEnv({ ...env, ...update }));
   }
 });
+
+test('stage demo registers only with isolated configuration and issues a limited secure session', async () => {
+  const { registerStageDemo, STAGE_ADMIN_EMAIL } = await import('../../apps/api/stage.mjs');
+  const routes = new Map();
+  const app = { get: (path, handler) => routes.set('GET ' + path, handler),
+    post: (path, handler) => routes.set('POST ' + path, handler) };
+  let admin = { id: 'stage-id', email: STAGE_ADMIN_EMAIL, role: 'admin', isActive: true };
+  let lookupCount = 0;
+  let signed = [];
+  const deps = {
+    findAdmin: async () => { lookupCount += 1; return admin; },
+    signSessionToken: (...args) => { signed.push(args); return 'signed-test-token'; },
+    getSessionCookieOptions: () => ({ path: '/' }),
+    cookieName: 'warehouse_session',
+  };
+  for (const invalid of [{ ...env, WAREHOUSE_STAGE: undefined },
+    { ...env, DATABASE_URL: 'postgresql://production' }]) {
+    assert.throws(() => registerStageDemo(app, invalid, deps));
+    assert.equal(routes.size, 0);
+  }
+  registerStageDemo(app, env, deps);
+  const request = async (method, path, headers = {}) => {
+    const result = { status: 200, headers: {} };
+    const res = { status(code) { result.status = code; return this; },
+      setHeader(name, value) { result.headers[name] = value; },
+      cookie(name, value, options) { result.cookie = { name, value, options }; },
+      json(body) { result.body = body; return this; } };
+    await routes.get(method + ' ' + path)({ get: name => headers[name],
+      body: { email: 'not-stage@example.com', password: 'irrelevant' } }, res);
+    return result;
+  };
+  const status = await request('GET', '/api/demo/status');
+  assert.deepEqual(status.body, { enabled: true });
+  assert.equal(status.headers['Cache-Control'], 'no-store');
+  for (const headers of [{}, { origin: 'https://reservoir.pp.ua' },
+    { origin: 'https://evil.invalid' },
+    { origin: 'https://stage.reservoir.pp.ua', 'sec-fetch-site': 'cross-site' }]) {
+    const rejected = await request('POST', '/api/demo/login', headers);
+    assert.equal(rejected.status, 403);
+    assert.equal(rejected.cookie, undefined);
+  }
+  assert.equal(lookupCount, 0);
+  const origin = { origin: 'https://stage.reservoir.pp.ua', 'sec-fetch-site': 'same-origin' };
+  const accepted = await request('POST', '/api/demo/login', origin);
+  assert.equal(accepted.status, 200);
+  assert.deepEqual(accepted.body, { ok: true });
+  assert.deepEqual(signed, [['stage-id', 'admin', 3600]]);
+  assert.deepEqual(accepted.cookie, { name: 'warehouse_session', value: 'signed-test-token',
+    options: { path: '/', secure: true, httpOnly: true, sameSite: 'lax', maxAge: 3600000 } });
+  assert.equal(accepted.headers['Cache-Control'], 'no-store');
+  const secondary = await request('POST', '/api/demo/login', { origin: 'https://warehouse-stage.onrender.com' });
+  assert.equal(secondary.status, 200);
+  for (const invalid of [null, { ...admin, isActive: false }, { ...admin, role: 'staff' },
+    { ...admin, email: 'other@warehouse.local' }]) {
+    admin = invalid;
+    const rejected = await request('POST', '/api/demo/login', origin);
+    assert.equal(rejected.status, 503);
+    assert.equal(rejected.cookie, undefined);
+  }
+  assert.equal(signed.length, 2);
+});

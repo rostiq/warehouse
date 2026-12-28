@@ -4,11 +4,12 @@ import { Button } from '@/components/ui/button';
 import { MainLayout } from '@/layouts/main/MainLayout';
 import { WarehousePage } from '@/pages/warehouse/WarehousePage';
 import { getErrorMessage } from '@/i18n/errors';
-import { useSessionQuery } from '@/queries/warehouse-queries';
+import { useSessionQuery, useDemoAvailabilityQuery } from '@/queries/warehouse-queries';
 
 function App() {
   const { t, language } = useLanguage();
   const sessionQuery = useSessionQuery();
+  const demoEnabled = useDemoAvailabilityQuery().data === true;
 
   if (sessionQuery.isPending) {
     return (
@@ -38,11 +39,11 @@ function App() {
 
   const user = sessionQuery.data;
   if (!user) {
-    return <LoginPage />;
+    return <LoginPage demoEnabled={demoEnabled} />;
   }
 
   return (
-    <MainLayout user={user}>
+    <MainLayout user={user} demoMode={demoEnabled && user.email === 'stage-admin@warehouse.local'}>
       <WarehousePage user={user} />
     </MainLayout>
   );

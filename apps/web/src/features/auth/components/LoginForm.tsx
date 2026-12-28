@@ -4,7 +4,7 @@ import { LoginSchema } from '@warehouse/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useFormError } from '@/i18n/errors';
-import { useLoginMutation } from '@/queries/warehouse-queries';
+import { useLoginMutation, useDemoLoginMutation } from '@/queries/warehouse-queries';
 
 const SHOW_TEST_ACCOUNT =
   import.meta.env.DEV || import.meta.env.VITE_SHOW_TEST_ACCOUNT === 'true';
@@ -18,7 +18,7 @@ const TEST_ACCOUNT: TestAccount | null = SHOW_TEST_ACCOUNT
   ? { email: 'admin@warehouse.local', password: 'Admin12345!' }
   : null;
 
-export function LoginForm() {
+export function LoginForm({ demoEnabled }: { demoEnabled: boolean }) {
   const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -26,6 +26,15 @@ export function LoginForm() {
   const { formError, setFormError } = useFormError();
 
   const loginMutation = useLoginMutation();
+  const demoMutation = useDemoLoginMutation();
+  const busy = loginMutation.isPending || demoMutation.isPending;
+
+  function handleDemoLogin(): void {
+    setFormError(null);
+    demoMutation.mutate(undefined, {
+      onError: (error: unknown) => setFormError({ error, fallback: 'demoFailed' }),
+    });
+  }
 
   function handleTestAccountChange(checked: boolean): void {
     if (!TEST_ACCOUNT) {
@@ -59,6 +68,7 @@ export function LoginForm() {
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>): void {
     event.preventDefault();
+    if (busy) return;
     setFormError(null);
 
     const parsed = LoginSchema.safeParse({ email, password });
@@ -141,10 +151,18 @@ export function LoginForm() {
       <Button
         type="submit"
         className="w-full"
-        disabled={loginMutation.isPending}
+        disabled={busy}
       >
         {loginMutation.isPending ? t.signingIn : t.signIn}
       </Button>
+      {demoEnabled && (
+        <div className="space-y-2 border-t pt-4">
+          <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={handleDemoLogin}>
+            {demoMutation.isPending ? t.signingIn : t.tryDemo}
+          </Button>
+          <p className="text-center text-xs text-muted-foreground">{t.demoDisclaimer}</p>
+        </div>
+      )}
     </form>
   );
 }

@@ -5,16 +5,18 @@ import { MainHeader } from './MainHeader';
 
 interface MainLayoutProps {
   user: UserDto;
+  demoMode: boolean;
   children: ReactNode;
 }
 
-export function MainLayout({ user, children }: MainLayoutProps) {
+export function MainLayout({ user, children, demoMode }: MainLayoutProps) {
   const logoutMutation = useLogoutMutation();
 
   return (
     <div className="min-h-dvh bg-muted/30 lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden">
       <MainHeader
         user={user}
+        demoMode={demoMode}
         isLoggingOut={logoutMutation.isPending}
         onLogout={() => logoutMutation.mutate()}
       />

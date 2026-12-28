@@ -19,3 +19,9 @@ Stage serves the SPA and API from one process; API routing, authorization and da
 ## Verify
 
 After deploy, verify the dashboard, `/api/health`, `/api/ready`, login with the Stage admin and create a disposable warehouse transaction. Check that production remains reachable. Stage data is persistent across deploys, but is for testing only.
+
+## Shared demo
+
+The Stage login screen offers **Try demo**. Only the guarded Stage server registers `GET /api/demo/status` and `POST /api/demo/login`; the production API returns 404 for these routes. The POST accepts same-origin browser requests from the two Stage origins, looks up the fixed active Stage admin, and issues the usual Secure, HttpOnly session cookie for one hour. No password is returned to or sent by the frontend. The UI labels the shared Stage administrator as demo mode even when signing in manually.
+
+This is intentionally a shared administrator account, not a sandbox per visitor. Anyone with the Stage link can change test data and administer Stage accounts. Never store production data, credentials, or personal information in Stage. Deactivating the Stage admin disables demo login. Production uses a separate database and session secret; never reuse either for Stage.
