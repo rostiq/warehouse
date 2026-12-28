@@ -2,6 +2,7 @@ import type { CreateUserInput, UserDto } from '@warehouse/shared';
 import type { Scalars } from '@prisma/orm-postgres/family-contract/types';
 import type { Models } from '../prisma/contract.d.js';
 import { db } from '../prisma/db.js';
+import { isUniqueConstraintViolation, UNIQUE_CONSTRAINT } from '../prisma/unique-constraint.js';
 import { hashPassword, verifyPassword } from '../lib/crypto.js';
 
 const USER_PUBLIC_FIELDS = ['id', 'email', 'name', 'role', 'isActive', 'createdAt', 'updatedAt'] as const;
@@ -80,13 +81,20 @@ export async function createUser(
     return { ok: false, reason: 'email_taken' };
   }
 
-  const created = await db.orm.public.User.select(...USER_PUBLIC_FIELDS).create({
-    email: input.email,
-    name: input.name,
-    passwordHash: hashPassword(input.password),
-    role: input.role,
-    isActive: input.isActive,
-  });
+  try {
+    const created = await db.orm.public.User.select(...USER_PUBLIC_FIELDS).create({
+      email: input.email,
+      name: input.name,
+      passwordHash: hashPassword(input.password),
+      role: input.role,
+      isActive: input.isActive,
+    });
 
-  return { ok: true, user: toUserDto(created) };
+    return { ok: true, user: toUserDto(created) };
+  } catch (error: unknown) {
+    if (isUniqueConstraintViolation(error, UNIQUE_CONSTRAINT.USER_EMAIL)) {
+      return { ok: false, reason: 'email_taken' };
+    }
+    throw error;
+  }
 }

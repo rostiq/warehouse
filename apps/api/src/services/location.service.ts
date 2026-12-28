@@ -2,6 +2,7 @@ import type { CreateLocationInput, LocationDto } from '@warehouse/shared';
 import type { Scalars } from '@prisma/orm-postgres/family-contract/types';
 import type { Models } from '../prisma/contract.d.js';
 import { db } from '../prisma/db.js';
+import { isUniqueConstraintViolation, UNIQUE_CONSTRAINT } from '../prisma/unique-constraint.js';
 
 type LocationRow = Scalars<Models.public_Location>;
 
@@ -51,12 +52,19 @@ export async function createLocation(
     }
   }
 
-  const created = await db.orm.public.Location.create({
-    code: input.code,
-    name: input.name,
-    type: input.type,
-    parentId,
-  });
+  try {
+    const created = await db.orm.public.Location.create({
+      code: input.code,
+      name: input.name,
+      type: input.type,
+      parentId,
+    });
 
-  return { ok: true, location: toLocationDto(created) };
+    return { ok: true, location: toLocationDto(created) };
+  } catch (error: unknown) {
+    if (isUniqueConstraintViolation(error, UNIQUE_CONSTRAINT.LOCATION_CODE)) {
+      return { ok: false, reason: 'code_taken' };
+    }
+    throw error;
+  }
 }
