@@ -238,3 +238,14 @@ test('ERP themes share the Industrial palette and persist with live system prefe
   await expect(page.getByRole('group', { name: 'Interface theme' }).getByRole('button', { name: 'Light', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(html).not.toHaveClass(/\bdark\b/);
 });
+
+test('invalid stored theme falls back to the live system preference', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/login');
+  await page.evaluate(() => localStorage.setItem('warehouse.theme', 'invalid-theme'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
+});
