@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL ?? '';
+import { API_BASE_URL, CONTENT_TYPE_HEADER, JSON_MEDIA_TYPE } from './api.constants';
 
 export class ApiError extends Error {
   public readonly status: number;
@@ -16,6 +16,10 @@ export class ApiError extends Error {
   }
 }
 
+function isString(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -24,8 +28,9 @@ function extractApiError(
   status: number,
   payload: unknown,
 ): ApiError {
+  const fallbackMessage = `HTTP ${status}`;
   if (!isRecord(payload)) {
-    return new ApiError(status, `HTTP ${status}`);
+    return new ApiError(status, fallbackMessage);
   }
 
   const rawError = payload.error;
@@ -37,14 +42,14 @@ function extractApiError(
     const message =
       typeof rawError.message === 'string'
         ? rawError.message
-        : `HTTP ${status}`;
+        : fallbackMessage;
 
     const fieldErrors: Record<string, string[] | undefined> = {};
     if (isRecord(rawError.fieldErrors)) {
       for (const [key, val] of Object.entries(rawError.fieldErrors)) {
         if (Array.isArray(val)) {
           fieldErrors[key] = val.filter(
-            (item): item is string => typeof item === 'string',
+            isString,
           );
         }
       }
@@ -64,7 +69,7 @@ function extractApiError(
     );
   }
 
-  return new ApiError(status, `HTTP ${status}`);
+  return new ApiError(status, fallbackMessage);
 }
 
 export async function apiRequest<T>(
@@ -72,8 +77,8 @@ export async function apiRequest<T>(
   init: RequestInit = {},
 ): Promise<T> {
   const headers = new Headers(init.headers);
-  if (init.body !== undefined && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
+  if (init.body !== undefined && !headers.has(CONTENT_TYPE_HEADER)) {
+    headers.set(CONTENT_TYPE_HEADER, JSON_MEDIA_TYPE);
   }
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -83,8 +88,8 @@ export async function apiRequest<T>(
   });
 
   let parsedBody: unknown = null;
-  const contentType = response.headers.get('content-type') ?? '';
-  if (contentType.includes('application/json')) {
+  const contentType = response.headers.get(CONTENT_TYPE_HEADER) ?? '';
+  if (contentType.includes(JSON_MEDIA_TYPE)) {
     parsedBody = (await response.json()) as unknown;
   }
 
