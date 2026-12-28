@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { STOCK_MOVE_ERROR } from '@warehouse/shared';
 import { ApiError } from '@/lib/api-client';
+import { INVALID_API_RESPONSE_MESSAGE } from '@/lib/api.constants';
 import type { Messages } from './messages';
 import { LANGUAGE, type Language } from './language.constants';
 import { useLanguage } from './useLanguage';
 
 const ukrainianErrors = new Map<string, string>([
+  [INVALID_API_RESPONSE_MESSAGE, 'Некоректна відповідь сервера. Оновіть сторінку перед повторною спробою.'],
   ['Invalid email address', 'Введіть коректну електронну адресу'],
   [
     'Password must be at least 8 characters',

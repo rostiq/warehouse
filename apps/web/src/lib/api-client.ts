@@ -1,4 +1,8 @@
-import { API_BASE_URL, CONTENT_TYPE_HEADER, JSON_MEDIA_TYPE } from './api.constants';
+import { API_BASE_URL, CONTENT_TYPE_HEADER, INVALID_API_RESPONSE_MESSAGE, JSON_MEDIA_TYPE } from './api.constants';
+
+interface ResponseSchema<T> {
+  safeParse(input: unknown): { success: true; data: T } | { success: false };
+}
 
 export class ApiError extends Error {
   public readonly status: number;
@@ -74,6 +78,7 @@ function extractApiError(
 
 export async function apiRequest<T>(
   path: string,
+  schema: ResponseSchema<T>,
   init: RequestInit = {},
 ): Promise<T> {
   const headers = new Headers(init.headers);
@@ -89,13 +94,30 @@ export async function apiRequest<T>(
 
   let parsedBody: unknown = null;
   const contentType = response.headers.get(CONTENT_TYPE_HEADER) ?? '';
-  if (contentType.includes(JSON_MEDIA_TYPE)) {
-    parsedBody = (await response.json()) as unknown;
+  const isJson = contentType.toLowerCase().includes(JSON_MEDIA_TYPE);
+
+  if (isJson) {
+    try {
+      parsedBody = await response.json();
+    } catch {
+      if (response.ok) {
+        throw new ApiError(response.status, INVALID_API_RESPONSE_MESSAGE);
+      }
+    }
   }
 
   if (!response.ok) {
     throw extractApiError(response.status, parsedBody);
   }
 
-  return parsedBody as T;
+  if (!isJson) {
+    throw new ApiError(response.status, INVALID_API_RESPONSE_MESSAGE);
+  }
+
+  const parsed = schema.safeParse(parsedBody);
+  if (!parsed.success) {
+    throw new ApiError(response.status, INVALID_API_RESPONSE_MESSAGE);
+  }
+
+  return parsed.data;
 }

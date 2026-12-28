@@ -183,3 +183,33 @@ export const StockMoveWithRelationsDtoSchema = StockMoveDtoSchema.extend({
 export type StockMoveWithRelationsDto = z.infer<
   typeof StockMoveWithRelationsDtoSchema
 >;
+
+export const UserResponseSchema = z.object({ user: UserDtoSchema });
+export type UserResponse = z.infer<typeof UserResponseSchema>;
+
+export const UsersResponseSchema = z.object({ users: z.array(UserDtoSchema) });
+export type UsersResponse = z.infer<typeof UsersResponseSchema>;
+
+export const LocationResponseSchema = z.object({ location: LocationDtoSchema });
+export type LocationResponse = z.infer<typeof LocationResponseSchema>;
+
+export const LocationsResponseSchema = z.object({ locations: z.array(LocationDtoSchema) });
+export type LocationsResponse = z.infer<typeof LocationsResponseSchema>;
+
+export const ItemResponseSchema = z.object({ item: ItemWithRelationsDtoSchema });
+export type ItemResponse = z.infer<typeof ItemResponseSchema>;
+
+export const ItemsResponseSchema = z.object({ items: z.array(ItemWithRelationsDtoSchema) });
+export type ItemsResponse = z.infer<typeof ItemsResponseSchema>;
+
+export const StockMoveResponseSchema = z.object({ stockMove: StockMoveWithRelationsDtoSchema });
+export type StockMoveResponse = z.infer<typeof StockMoveResponseSchema>;
+
+export const StockMovesResponseSchema = z.object({ stockMoves: z.array(StockMoveWithRelationsDtoSchema) });
+export type StockMovesResponse = z.infer<typeof StockMovesResponseSchema>;
+
+export const OkResponseSchema = z.object({ ok: z.literal(true) });
+export type OkResponse = z.infer<typeof OkResponseSchema>;
+
+export const DemoStatusResponseSchema = z.object({ enabled: z.boolean() });
+export type DemoStatusResponse = z.infer<typeof DemoStatusResponseSchema>;

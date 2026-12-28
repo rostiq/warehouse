@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  DemoStatusResponseSchema, ItemResponseSchema, ItemsResponseSchema,
+  LocationResponseSchema, LocationsResponseSchema, OkResponseSchema,
+  StockMoveResponseSchema, StockMovesResponseSchema, UserResponseSchema, UsersResponseSchema,
+} from '../dist/index.js';
+
+const id = '11111111-1111-4111-8111-111111111111';
+const timestamp = '2026-01-01T00:00:00Z';
+const actor = { id, name: 'Test user', email: 'test@example.com', role: 'admin' };
+const user = { ...actor, isActive: true, createdAt: timestamp, updatedAt: timestamp };
+const location = { id, code: 'BIN', name: 'Bin', type: 'bin' };
+const locationDto = { ...location, parentId: null, createdAt: timestamp, updatedAt: timestamp };
+const item = {
+  id, sku: 'SKU', name: 'Item', unit: 'pcs', quantity: 10, locationId: id, parentItemId: null,
+  createdById: id, createdAt: timestamp, updatedAt: timestamp, location, parentItem: null,
+};
+const stockMove = {
+  id, itemId: id, fromLocationId: null, toLocationId: id, quantity: 10, note: null,
+  performedById: id, createdAt: timestamp, item: { id, sku: item.sku, name: item.name, unit: item.unit },
+  fromLocation: null, toLocation: location, performedBy: actor,
+};
+
+test('shared API response envelopes accept valid DTOs', () => {
+  for (const [schema, payload] of [
+    [UserResponseSchema, { user }], [UsersResponseSchema, { users: [user] }],
+    [LocationResponseSchema, { location: locationDto }], [LocationsResponseSchema, { locations: [locationDto] }],
+    [ItemResponseSchema, { item }], [ItemsResponseSchema, { items: [item] }],
+    [StockMoveResponseSchema, { stockMove }], [StockMovesResponseSchema, { stockMoves: [stockMove] }],
+    [OkResponseSchema, { ok: true }], [DemoStatusResponseSchema, { enabled: false }],
+  ]) {
+    assert.deepEqual(schema.parse(payload), payload);
+    assert.equal(schema.safeParse({}).success, false);
+  }
+});
+
+test('invalid DTO fields and response flags are rejected at runtime', () => {
+  for (const [schema, payload] of [
+    [UserResponseSchema, { user: { ...user, role: 'superuser' } }],
+    [UserResponseSchema, { user: { ...user, id: 'not-a-uuid' } }],
+    [LocationsResponseSchema, { locations: null }],
+    [ItemsResponseSchema, { items: [{ ...item, quantity: '10' }] }],
+    [StockMoveResponseSchema, { stockMove: { ...stockMove, performedBy: null } }],
+    [OkResponseSchema, { ok: false }], [DemoStatusResponseSchema, { enabled: 'true' }],
+  ]) {
+    assert.equal(schema.safeParse(payload).success, false);
+  }
+});
+
+test('parsed response strips unknown fields', () => {
+  const parsed = UserResponseSchema.parse({ user: { ...user, passwordHash: 'not-for-ui' }, extra: true });
+  assert.deepEqual(parsed, { user });
+});
