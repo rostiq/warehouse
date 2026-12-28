@@ -1,4 +1,5 @@
 import { useLanguage } from '@/i18n/useLanguage';
+import { ThemeSwitcher } from '@/components/common/ThemeSwitcher';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { landingMessages } from '@/i18n/landing';
 import { ArrowLeft, Warehouse } from 'lucide-react';
@@ -14,14 +15,17 @@ import { LoginForm } from '@/features/auth';
 export function LoginPage({ demoEnabled }: { demoEnabled: boolean }) {
   const { t, language } = useLanguage();
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-muted/40 p-4">
-      <a href="/" className="flex items-center gap-2 rounded text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2">
-        <ArrowLeft aria-hidden="true" className="size-4" />{landingMessages[language].back}
-      </a>
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-4">
+      <div className="flex w-full max-w-md flex-wrap items-center justify-between gap-2">
+        <a href="/" className="flex items-center gap-2 rounded text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2">
+          <ArrowLeft aria-hidden="true" className="size-4" />{landingMessages[language].back}
+        </a>
+        <ThemeSwitcher />
+      </div>
       <Card className="w-full max-w-md shadow-sm">
         <CardHeader className="space-y-2 border-b pb-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 text-primary">
               <Warehouse className="size-5" />
             </div>
             <div>

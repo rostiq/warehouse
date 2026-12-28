@@ -13,7 +13,7 @@ export function MainLayout({ user, children, demoMode }: MainLayoutProps) {
   const logoutMutation = useLogoutMutation();
 
   return (
-    <div className="min-h-dvh bg-muted/30 lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden">
+    <div className="min-h-dvh bg-background lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden">
       <MainHeader
         user={user}
         demoMode={demoMode}
