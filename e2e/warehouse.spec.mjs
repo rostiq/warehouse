@@ -129,7 +129,7 @@ test('normal API exposes no demo route or button', async ({ page }) => {
 
 test('Stage demo UI enters the shared admin session without sending a password', async ({ page }) => {
   let signedIn = false;
-  const user = { id: 'stage-fixture', email: 'stage-admin@warehouse.local',
+  const user = { id: '11111111-1111-4111-8111-111111111111', email: 'stage-admin@warehouse.local',
     name: 'Stage Admin', role: 'admin', isActive: true,
     createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' };
   await page.route('**/api/demo/status', (route) => route.fulfill({ json: { enabled: true } }));
