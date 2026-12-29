@@ -4,6 +4,8 @@ import {
   DemoStatusResponseSchema,
   ItemResponseSchema,
   ItemLevelResponseSchema,
+  ItemParentOptionsResponseSchema,
+  type ItemParentSummaryDto,
   type ItemLevelCursor,
   type ItemLevelResponse,
   ItemsResponseSchema,
@@ -101,6 +103,11 @@ export async function fetchItems(
   const query = params.toString();
   const path = query ? `${API_PATH.ITEMS}?${query}` : API_PATH.ITEMS;
   const data = await apiRequest(path, ItemsResponseSchema, { signal });
+  return data.items;
+}
+
+export async function fetchItemParentOptions(signal: AbortSignal): Promise<ItemParentSummaryDto[]> {
+  const data = await apiRequest(API_PATH.ITEM_PARENT_OPTIONS, ItemParentOptionsResponseSchema, { signal });
   return data.items;
 }
 

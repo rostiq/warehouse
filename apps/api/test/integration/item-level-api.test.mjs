@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import pg from 'pg';
-import { ItemLevelResponseSchema, ItemsResponseSchema } from '@warehouse/shared';
+import { ItemLevelResponseSchema, ItemsResponseSchema, ItemParentOptionsResponseSchema } from '@warehouse/shared';
 
 const databaseUrl = process.env.WAREHOUSE_TEST_DATABASE_URL;
 assert.ok(databaseUrl, 'Set WAREHOUSE_TEST_DATABASE_URL to a disposable local PostgreSQL database');
@@ -38,6 +38,7 @@ test('item level pages contain only siblings, preserve boundaries and retain leg
   }
 
   assert.equal((await request('/items/level')).response.status, 401);
+  assert.equal((await request('/items/parent-options')).response.status, 401);
   const login = await request('/auth/login', 'POST', { email: 'admin@warehouse.local', password: 'Admin12345!' });
   assert.equal(login.response.status, 200);
   cookie = login.response.headers.get('set-cookie').split(';')[0];
@@ -102,6 +103,13 @@ test('item level pages contain only siblings, preserve boundaries and retain leg
 
   for (const query of ['limit=0', 'limit=101', 'afterId=' + root.id, 'parentItemId=invalid', 'search=A']) {
     assert.equal((await request('/items/level?' + query)).response.status, 400);
+  }
+  const options = await request('/items/parent-options');
+  assert.equal(options.response.status, 200);
+  assert.deepEqual(ItemParentOptionsResponseSchema.parse(options.json), options.json);
+  const fixtures = [root, ...children, grandchild, otherRoot, otherChild];
+  for (const { id, sku, name } of fixtures) {
+    assert.deepEqual(options.json.items.find((item) => item.id === id), { id, sku, name });
   }
   const legacy = await request('/items?' + new URLSearchParams({ locationId, search: suffix }));
   assert.equal(legacy.response.status, 200);

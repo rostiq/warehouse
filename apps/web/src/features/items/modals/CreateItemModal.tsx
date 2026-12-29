@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { getErrorMessage, useFormError } from '@/i18n/errors';
-import { useCreateItemMutation, useItemsQuery } from '@/queries/warehouse-queries';
+import { useCreateItemMutation, useItemParentOptionsQuery } from '@/queries/warehouse-queries';
 
 interface CreateItemModalProps {
   open: boolean;
@@ -33,7 +33,7 @@ export function CreateItemModal({
   defaultLocationId,
 }: CreateItemModalProps) {
   const { t, language } = useLanguage();
-  const itemsQuery = useItemsQuery({}, open);
+  const itemsQuery = useItemParentOptionsQuery(open);
   const allItemsForParentPicker = itemsQuery.data;
   const [sku, setSku] = useState('');
   const [name, setName] = useState('');
@@ -231,7 +231,7 @@ export function CreateItemModal({
                 setParentItemId(value ?? NO_PARENT_ITEM_SENTINEL);
               }}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger className="w-full" aria-label={t.parentItem}>
                 <SelectValue>
                   {(val: unknown) => {
                     if (

@@ -13,6 +13,7 @@ import {
   ItemResponseSchema,
   ItemsResponseSchema,
   ItemLevelResponseSchema,
+  ItemParentOptionsResponseSchema,
   ITEM_LEVEL_PAGE_SIZE,
   StockMoveResponseSchema,
   StockMovesResponseSchema,
@@ -100,6 +101,12 @@ export function createOpenApiDocument() {
         get: { summary: 'List inventory', parameters: queryParameters, responses: { 200: jsonResponse('Items', 'ItemsResponse'), ...errors(400, 401, 500) } },
         post: { summary: 'Create item (admin or manager)', requestBody: requestBody('CreateItem'), responses: { 201: jsonResponse('Created', 'ItemResponse'), ...errors(400, 401, 403, 404, 409, 500) } },
       },
+      '/items/parent-options': {
+        get: {
+          summary: 'List parent item choices (admin or manager)',
+          responses: { 200: jsonResponse('Parent item labels', 'ItemParentOptionsResponse'), ...errors(401, 403, 500) },
+        },
+      },
       '/items/level': {
         get: {
           summary: 'Page one inventory hierarchy level',
@@ -133,6 +140,7 @@ export function createOpenApiDocument() {
         ItemResponse: schema(ItemResponseSchema),
         ItemsResponse: schema(ItemsResponseSchema),
         ItemLevelResponse: schema(ItemLevelResponseSchema),
+        ItemParentOptionsResponse: schema(ItemParentOptionsResponseSchema),
         StockMoveResponse: schema(StockMoveResponseSchema),
         StockMovesResponse: schema(StockMovesResponseSchema),
         Ok: schema(OkResponseSchema),

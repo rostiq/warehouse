@@ -23,6 +23,7 @@ import {
   loginDemo,
   fetchItems,
   fetchItemLevel,
+  fetchItemParentOptions,
   fetchLocations,
   fetchStockMoves,
   loginUser,
@@ -40,6 +41,7 @@ export const warehouseKeys = {
   itemsRoot: () => [...warehouseKeys.all, 'items'] as const,
   items: (filters: ItemsQueryInput) =>
     [...warehouseKeys.itemsRoot(), filters] as const,
+  itemParentOptions: () => [...warehouseKeys.itemsRoot(), 'parent-options'] as const,
   itemLevel: (parentItemId?: string) =>
     [...warehouseKeys.itemsRoot(), 'level', parentItemId ?? null] as const,
   stockMoves: () => [...warehouseKeys.all, 'stock-moves'] as const,
@@ -122,6 +124,14 @@ export function useItemsQuery(filters: ItemsQueryInput, enabled: boolean) {
   return useQuery({
     queryKey: warehouseKeys.items(filters),
     queryFn: ({ signal }) => fetchItems(filters, signal),
+    enabled,
+  });
+}
+
+export function useItemParentOptionsQuery(enabled: boolean) {
+  return useQuery({
+    queryKey: warehouseKeys.itemParentOptions(),
+    queryFn: ({ signal }) => fetchItemParentOptions(signal),
     enabled,
   });
 }

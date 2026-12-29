@@ -68,6 +68,7 @@ test('auth throttling, CSRF and live account roles are enforced at the HTTP boun
   assert.equal(staffLogin.status, 200);
   const staffCookie = staffLogin.headers.get('set-cookie').split(';')[0];
   assert.equal((await request('/items', 'GET', undefined, staffCookie)).status, 200);
+  await error(await request('/items/parent-options', 'GET', undefined, staffCookie), 403, API_ERROR_CODE.INSUFFICIENT_PERMISSIONS);
   await error(await request('/users', 'GET', undefined, staffCookie), 403, API_ERROR_CODE.INSUFFICIENT_PERMISSIONS);
   await error(await request('/items', 'POST', {}, staffCookie), 403, API_ERROR_CODE.INSUFFICIENT_PERMISSIONS);
   await error(await request('/locations', 'POST', {}, staffCookie), 403, API_ERROR_CODE.INSUFFICIENT_PERMISSIONS);
