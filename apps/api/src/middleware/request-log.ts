@@ -1,29 +1,40 @@
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import type { RequestHandler } from 'express';
+import { OPENAPI_PATH, SWAGGER_UI_PATH } from '../lib/swagger-ui-config.js';
 
-export const requestLog: RequestHandler = (req, res, next) => {
-  const requestId = randomUUID();
-  const started = performance.now();
-  res.setHeader('X-Request-Id', requestId);
-  res.locals.requestId = requestId;
+const UNKNOWN_ROUTE = 'other';
 
-  res.once('finish', () => {
-    const status = res.statusCode;
-    const event = {
-      event: 'http_request',
-      requestId,
-      method: req.method,
-      status,
-      durationMs: Math.round(performance.now() - started),
-    };
-    const message = JSON.stringify(event);
-    if (status >= 500) {
-      console.error(message);
-    } else {
-      console.log(message);
-    }
-  });
+export function createRequestLog(documentedPaths: readonly string[]): RequestHandler {
+  const knownPaths = new Set([...documentedPaths, OPENAPI_PATH, SWAGGER_UI_PATH]);
+  return (req, res, next) => {
+    const requestId = randomUUID();
+    const started = performance.now();
+    const path = req.path.replace(/\/+$/, '') || '/';
+    const route = knownPaths.has(path)
+      ? path
+      : path.startsWith(SWAGGER_UI_PATH + '/') ? SWAGGER_UI_PATH : UNKNOWN_ROUTE;
+    res.setHeader('X-Request-Id', requestId);
+    res.locals.requestId = requestId;
 
-  next();
-};
+    res.once('finish', () => {
+      const status = res.statusCode;
+      const event = {
+        event: 'http_request',
+        requestId,
+        method: req.method,
+        route,
+        status,
+        durationMs: Math.round(performance.now() - started),
+      };
+      const message = JSON.stringify(event);
+      if (status >= 500) {
+        console.error(message);
+      } else {
+        console.log(message);
+      }
+    });
+
+    next();
+  };
+}
