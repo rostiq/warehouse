@@ -86,4 +86,5 @@ model StockMove {
   @@index([fromLocationId])
   @@index([toLocationId])
   @@index([performedById])
+  @@index([createdAt, id], name: "StockMove_created_id_idx")
 }
