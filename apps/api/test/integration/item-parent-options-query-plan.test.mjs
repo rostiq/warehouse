@@ -17,7 +17,7 @@ const DEEP_OFFSET = 40_000;
 const TABLE = 'item_parent_options_benchmark';
 const ORDER_INDEX = 'item_parent_options_benchmark_created_id_idx';
 
-function pageQuery({ cursor, search } = {}) {
+function pageQuery({ cursor, search, seekBound = false } = {}) {
   const values = [];
   const conditions = [];
   if (search !== undefined) {
@@ -29,6 +29,7 @@ function pageQuery({ cursor, search } = {}) {
     const time = '$' + (values.length - 1);
     const id = '$' + values.length;
     conditions.push(`("createdAt" < ${time} OR ("createdAt" = ${time} AND "id" < ${id}))`);
+    if (seekBound) conditions.push(`"createdAt" <= ${time}`);
   }
   values.push(PAGE_LIMIT);
   return {
@@ -79,12 +80,14 @@ test('measure stable parent option paging with and without a global ordering ind
     const deep = await client.query(`SELECT "createdAt", "id" FROM pg_temp.${TABLE}
       ORDER BY "createdAt" DESC, "id" DESC OFFSET $1 LIMIT 1`, [DEEP_OFFSET]);
     const queries = [
-      ['first options page', pageQuery()],
-      ['next options page', pageQuery({ cursor: first.rows[PAGE_LIMIT - 2] })],
-      ['deep options cursor', pageQuery({ cursor: deep.rows[0] })],
-      ['rare search page', pageQuery({ search: 'RARE' })],
-      ['common search page', pageQuery({ search: 'Sensor' })],
-    ];
+      ['first options page', {}],
+      ['next options page', { cursor: first.rows[PAGE_LIMIT - 2] }],
+      ['deep options cursor', { cursor: deep.rows[0] }],
+      ['rare search page', { search: 'RARE' }],
+      ['common search page', { search: 'Sensor' }],
+    ].map(([name, options]) => [
+      name, pageQuery(options), options.cursor ? pageQuery({ ...options, seekBound: true }) : null,
+    ]);
 
     async function sample(query) {
       const { rows } = await client.query(query);
@@ -100,11 +103,13 @@ test('measure stable parent option paging with and without a global ordering ind
 
     await client.query(`CREATE INDEX ${ORDER_INDEX} ON pg_temp.${TABLE} ("createdAt", "id")`);
     await client.query(`ANALYZE pg_temp.${TABLE}`);
-    for (const [index, [name, query]] of queries.entries()) {
+    for (const [index, [name, query, boundedQuery]] of queries.entries()) {
       const candidate = await sample(query);
       assert.deepEqual(candidate.ids, baseline[index].ids, name);
+      const bounded = boundedQuery ? await sample(boundedQuery) : null;
+      if (bounded) assert.deepEqual(bounded.ids, candidate.ids, name);
       t.diagnostic(JSON.stringify({ name, rows: ROW_COUNT, matches: candidate.ids.length,
-        baseline: baseline[index].plan, candidate: candidate.plan }));
+        baseline: baseline[index].plan, candidate: candidate.plan, bounded: bounded?.plan }));
     }
     const sizes = await client.query('SELECT pg_relation_size(oid)::integer AS bytes FROM pg_class WHERE relnamespace = pg_my_temp_schema() AND relname = $1', [ORDER_INDEX]);
     t.diagnostic(JSON.stringify({ candidateIndexBytes: sizes.rows[0].bytes }));

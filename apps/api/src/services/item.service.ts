@@ -147,6 +147,12 @@ export async function listItemParentOptions(): Promise<ItemParentSummaryDto[]> {
     .all();
 }
 
+function itemCursor({ afterCreatedAt, afterId }: Pick<ItemLevelQueryInput, 'afterCreatedAt' | 'afterId'>) {
+  return afterCreatedAt !== undefined && afterId !== undefined
+    ? { createdAt: new Date(afterCreatedAt), id: afterId }
+    : null;
+}
+
 export async function listItemParentOptionsPage({
   search, limit, afterCreatedAt, afterId,
 }: ItemParentOptionsPageQueryInput): Promise<ItemParentOptionsPageResponse> {
@@ -155,8 +161,9 @@ export async function listItemParentOptionsPage({
   const searchPattern = search !== undefined ? `%${search}%` : undefined;
   const filtered = searchPattern === undefined ? query : query.where((item) =>
     or(item.sku.like(searchPattern), item.name.like(searchPattern)));
-  const page = afterCreatedAt !== undefined && afterId !== undefined
-    ? filtered.cursor({ createdAt: new Date(afterCreatedAt), id: afterId })
+  const cursor = itemCursor({ afterCreatedAt, afterId });
+  const page = cursor
+    ? filtered.where((item) => item.createdAt.lte(cursor.createdAt)).cursor(cursor)
     : filtered;
   const rows = await page.limit(limit + 1).all();
   const items = rows.slice(0, limit).map(({ id, sku, name }) => ({ id, sku, name }));
@@ -176,8 +183,9 @@ export async function listItemLevel({
     .where({ parentItemId: parentItemId ?? null })
     .include('childItems', (children) => children.count())
     .orderBy([(item) => item.createdAt.desc(), (item) => item.id.desc()]);
-  const pageQuery = afterCreatedAt !== undefined && afterId !== undefined
-    ? query.cursor({ createdAt: new Date(afterCreatedAt), id: afterId })
+  const cursor = itemCursor({ afterCreatedAt, afterId });
+  const pageQuery = cursor
+    ? query.where((item) => item.createdAt.lte(cursor.createdAt)).cursor(cursor)
     : query;
   const rows = await pageQuery.limit(limit + 1).all();
   const items = rows.slice(0, limit).map((row) => ({
