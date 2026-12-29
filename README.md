@@ -90,6 +90,10 @@ via `npx playwright show-report`.
 
 ## API reference and operations
 
+Login is rate-limited, unsafe browser API requests are origin-checked, and
+private responses are not cached. See [security controls](docs/security.md)
+for limits, direct API client requirements and remaining limitations.
+
 - `GET /api/docs` — self-hosted Swagger UI for browsing the contract and running GET requests.\n  Sign in via the regular application in the same browser before using protected\n  endpoints; write operations are documented but cannot be executed in the UI.\n  The UI does not use external CDNs or an external validator.\n- `GET /api/openapi.json` — OpenAPI 3.1 contract (import the running API's URL or
   downloaded JSON into Swagger-compatible tools).
 - `GET /api/health` — liveness, independent of PostgreSQL.

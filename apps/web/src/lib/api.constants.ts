@@ -1,6 +1,6 @@
 export const API_BASE_URL = import.meta.env.VITE_API_URL ?? '';
 export const CONTENT_TYPE_HEADER = 'Content-Type';
-export const JSON_MEDIA_TYPE = 'application/json';
+export { JSON_MEDIA_TYPE } from '@warehouse/shared';
 export const INVALID_API_RESPONSE_MESSAGE = 'Invalid API response. Refresh before retrying.';
 
 export const HTTP_STATUS = { UNAUTHORIZED: 401 } as const;

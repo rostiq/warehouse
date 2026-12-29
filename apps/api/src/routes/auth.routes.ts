@@ -6,49 +6,72 @@ import {
   SESSION_COOKIE_NAME,
   signSessionToken,
 } from '../lib/crypto.js';
+import { createLoginAttemptLimiter } from '../lib/login-attempt-limiter.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
 import { validateWithSchema } from '../middleware/validate.js';
 import { authenticateUser } from '../services/user.service.js';
 
-export const authRouter = Router();
+function rateLimited(res: Response, retryAfter: number): void {
+  res.set('Retry-After', String(retryAfter));
+  res.status(429).json(createApiErrorResponse(API_ERROR_CODE.LOGIN_RATE_LIMITED));
+}
 
-authRouter.post('/login', async (req: Request, res: Response): Promise<void> => {
-  const validation = validateWithSchema(LoginSchema, req.body);
-  if (!validation.ok) {
-    res.status(400).json(createValidationErrorResponse(validation.error));
-    return;
-  }
+export function createAuthRouter(): Router {
+  const router = Router();
+  const limiter = createLoginAttemptLimiter();
 
-  const result = await authenticateUser(
-    validation.data.email,
-    validation.data.password,
-  );
-
-  if (!result.ok) {
-    if (result.reason === 'inactive_user') {
-      res.status(403).json(createApiErrorResponse(API_ERROR_CODE.ACCOUNT_DEACTIVATED));
+  router.post('/login', async (req: Request, res: Response): Promise<void> => {
+    const globalRetryAfter = limiter.reserveGlobal();
+    if (globalRetryAfter !== null) {
+      rateLimited(res, globalRetryAfter);
+      return;
+    }
+    const validation = validateWithSchema(LoginSchema, req.body);
+    if (!validation.ok) {
+      res.status(400).json(createValidationErrorResponse(validation.error));
       return;
     }
 
-    res.status(401).json(createApiErrorResponse(API_ERROR_CODE.INVALID_CREDENTIALS));
-    return;
-  }
+    const accountRetryAfter = limiter.reserveAccount(validation.data.email);
+    if (accountRetryAfter !== null) {
+      rateLimited(res, accountRetryAfter);
+      return;
+    }
 
-  const token = signSessionToken(result.user.id, result.user.role);
-  res.cookie(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
-  res.status(200).json({ user: result.user });
-});
+    const result = await authenticateUser(
+      validation.data.email,
+      validation.data.password,
+    );
 
-authRouter.post('/logout', (_req: Request, res: Response): void => {
-  res.clearCookie(SESSION_COOKIE_NAME, getClearSessionCookieOptions());
-  res.status(200).json({ ok: true });
-});
+    if (!result.ok) {
+      if (result.reason === 'inactive_user') {
+        res.status(403).json(createApiErrorResponse(API_ERROR_CODE.ACCOUNT_DEACTIVATED));
+        return;
+      }
 
-authRouter.get('/me', requireAuth, (req: Request, res: Response): void => {
-  if (!req.user) {
-    res.status(401).json(createApiErrorResponse(API_ERROR_CODE.AUTH_REQUIRED));
-    return;
-  }
+      res.status(401).json(createApiErrorResponse(API_ERROR_CODE.INVALID_CREDENTIALS));
+      return;
+    }
 
-  res.status(200).json({ user: req.user });
-});
+    limiter.resetAccount(validation.data.email);
+    const token = signSessionToken(result.user.id, result.user.role);
+    res.cookie(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
+    res.status(200).json({ user: result.user });
+  });
+
+  router.post('/logout', (_req: Request, res: Response): void => {
+    res.clearCookie(SESSION_COOKIE_NAME, getClearSessionCookieOptions());
+    res.status(200).json({ ok: true });
+  });
+
+  router.get('/me', requireAuth, (req: Request, res: Response): void => {
+    if (!req.user) {
+      res.status(401).json(createApiErrorResponse(API_ERROR_CODE.AUTH_REQUIRED));
+      return;
+    }
+
+    res.status(200).json({ user: req.user });
+  });
+
+  return router;
+}

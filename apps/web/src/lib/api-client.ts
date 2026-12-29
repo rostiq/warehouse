@@ -99,7 +99,7 @@ export async function apiRequest<T>(
   init: RequestInit = {},
 ): Promise<T> {
   const headers = new Headers(init.headers);
-  if (init.body !== undefined && !headers.has(CONTENT_TYPE_HEADER)) {
+  if ((init.body !== undefined || init.method === 'POST') && !headers.has(CONTENT_TYPE_HEADER)) {
     headers.set(CONTENT_TYPE_HEADER, JSON_MEDIA_TYPE);
   }
 

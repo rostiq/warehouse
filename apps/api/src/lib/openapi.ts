@@ -38,7 +38,7 @@ function errors(...codes: number[]) {
   const descriptions: Record<number, string> = {
     400: 'Invalid request or domain rule violation',
     401: 'Authentication required or invalid credentials',
-    403: 'Insufficient permissions or inactive account',
+    403: 'Insufficient permissions, inactive account or rejected request origin',
     404: 'Related record not found',
     409: 'Unique value already exists',
     500: 'Internal server error',
@@ -61,7 +61,7 @@ export function createOpenApiDocument() {
     info: {
       title: 'Warehouse ERP API',
       version: '1.0.0',
-      description: 'Inventory catalog, location hierarchy, session authentication, and stock movement history. Swagger UI supports read-only requests; to use protected endpoints, [sign in](/login) in the same browser first.',
+      description: 'Mutating requests from browsers require a trusted origin; non-browser clients without origin headers must send application/json. Inventory catalog, location hierarchy, session authentication, and stock movement history. Swagger UI supports read-only requests; to use protected endpoints, [sign in](/login) in the same browser first.',
     },
     servers: [{ url: '/api' }],
     security: [{ sessionCookie: [] }],
@@ -74,9 +74,10 @@ export function createOpenApiDocument() {
           200: { ...jsonResponse('Authenticated; sets httpOnly session cookie', 'UserResponse'),
             headers: { 'Set-Cookie': { schema: { type: 'string' } } } },
           ...errors(400, 401, 403, 500),
+          429: { ...jsonResponse('Too many login attempts', 'Error'), headers: { 'Retry-After': { schema: { type: 'integer' } } } },
         },
       } },
-      '/auth/logout': { post: { ...anonymous, summary: 'Clear session cookie', responses: { 200: jsonResponse('Logged out', 'Ok') } } },
+      '/auth/logout': { post: { ...anonymous, summary: 'Clear session cookie', responses: { 200: jsonResponse('Logged out', 'Ok'), ...errors(403) } } },
       '/auth/me': { get: { summary: 'Current user', responses: { 200: jsonResponse('Current user', 'UserResponse'), ...errors(401, 500) } } },
       '/users': {
         get: { summary: 'List users (admin)', responses: { 200: jsonResponse('Users', 'UsersResponse'), ...errors(401, 403, 500) } },

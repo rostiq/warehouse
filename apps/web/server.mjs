@@ -1,3 +1,4 @@
+import { HTTP_SECURITY_HEADERS } from '@warehouse/shared';
 import { createServer, request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { readFile } from 'node:fs/promises';
@@ -89,6 +90,7 @@ function proxyToApi(req, res) {
 }
 
 const server = createServer(async (req, res) => {
+  for (const [name, value] of Object.entries(HTTP_SECURITY_HEADERS)) res.setHeader(name, value);
   if ((req.url ?? '').startsWith('/api')) {
     proxyToApi(req, res);
     return;
