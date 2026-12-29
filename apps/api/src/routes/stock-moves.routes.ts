@@ -58,6 +58,9 @@ stockMovesRouter.post(
         case 'insufficient_stock':
           res.status(400).json(createApiErrorResponse(API_ERROR_CODE.INSUFFICIENT_STOCK));
           return;
+        case 'stock_quantity_out_of_range':
+          res.status(400).json(createApiErrorResponse(API_ERROR_CODE.STOCK_QUANTITY_OUT_OF_RANGE));
+          return;
       }
     }
 

@@ -11,7 +11,8 @@ export type StockTransitionFailureReason =
   | 'insufficient_stock'
   | 'to_location_not_found'
   | 'full_transfer_required'
-  | 'receipt_location_mismatch';
+  | 'receipt_location_mismatch'
+  | 'stock_quantity_out_of_range';
 
 export type StockTransition =
   | { ok: true; quantity: number; locationId: string }
@@ -21,6 +22,11 @@ export function calculateStockTransition(
   item: StockState,
   movement: Movement,
 ): StockTransition {
+  if (!Number.isFinite(item.quantity) || item.quantity < 0 ||
+      !Number.isFinite(movement.quantity) || movement.quantity <= 0) {
+    return { ok: false, reason: 'stock_quantity_out_of_range' };
+  }
+
   const from = movement.fromLocationId ?? null;
   const to = movement.toLocationId ?? null;
 
@@ -28,7 +34,11 @@ export function calculateStockTransition(
     if (item.quantity > 0 && to !== item.locationId) {
       return { ok: false, reason: 'receipt_location_mismatch' };
     }
-    return { ok: true, quantity: item.quantity + movement.quantity, locationId: to };
+    const quantity = item.quantity + movement.quantity;
+    if (!Number.isFinite(quantity) || quantity <= item.quantity) {
+      return { ok: false, reason: 'stock_quantity_out_of_range' };
+    }
+    return { ok: true, quantity, locationId: to };
   }
 
   if (from === null) {
@@ -41,6 +51,9 @@ export function calculateStockTransition(
   }
 
   if (to === null) {
+    if (remaining >= item.quantity) {
+      return { ok: false, reason: 'stock_quantity_out_of_range' };
+    }
     return { ok: true, quantity: remaining, locationId: item.locationId };
   }
 

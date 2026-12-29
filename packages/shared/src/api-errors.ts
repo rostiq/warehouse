@@ -28,6 +28,7 @@ export const API_ERROR_CODE = {
   FULL_TRANSFER_REQUIRED: 'FULL_TRANSFER_REQUIRED',
   RECEIPT_LOCATION_MISMATCH: 'RECEIPT_LOCATION_MISMATCH',
   INSUFFICIENT_STOCK: 'INSUFFICIENT_STOCK',
+  STOCK_QUANTITY_OUT_OF_RANGE: 'STOCK_QUANTITY_OUT_OF_RANGE',
   EMAIL_TAKEN: 'EMAIL_TAKEN',
   DEMO_UNAVAILABLE: 'DEMO_UNAVAILABLE',
 } as const;
@@ -63,6 +64,7 @@ export const API_ERROR_MESSAGE = {
   [API_ERROR_CODE.FULL_TRANSFER_REQUIRED]: "Transfer quantity must equal the entire item balance",
   [API_ERROR_CODE.RECEIPT_LOCATION_MISMATCH]: "Receipt must use the current location while stock remains",
   [API_ERROR_CODE.INSUFFICIENT_STOCK]: "Insufficient stock: negative item quantity is not allowed",
+  [API_ERROR_CODE.STOCK_QUANTITY_OUT_OF_RANGE]: "Stock quantity or movement is outside the representable range",
   [API_ERROR_CODE.EMAIL_TAKEN]: "User with this email already exists",
   [API_ERROR_CODE.DEMO_UNAVAILABLE]: "Demo unavailable",
 } satisfies Record<ApiErrorCode, string>;

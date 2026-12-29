@@ -29,3 +29,12 @@ stock remains.
   are not supported by the current model. A separate inventory-balance design
   is required to support them.
 - Existing history is not rewritten.
+
+## Numeric boundary safety
+
+Stock transitions reject non-finite or negative stored quantities, receipt
+overflow, and positive receipts or dispatches that would round to no change in
+the stored floating-point balance. These cases return a typed domain error
+before updating inventory or writing history. Representable fractions and
+full transfers retain their existing behavior. This is a safety check, not a
+migration to exact decimal arithmetic.
