@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './schema-runtime.js';
 
 export const API_ERROR_CODE = {
   VALIDATION_FAILED: 'VALIDATION_FAILED',

@@ -69,7 +69,11 @@ async function capturePolicyViolations(page) {
   await page.addInitScript(() => {
     window.__warehousePolicyViolations = [];
     document.addEventListener('securitypolicyviolation', (event) => {
-      window.__warehousePolicyViolations.push(event.effectiveDirective);
+      window.__warehousePolicyViolations.push({
+        directive: event.effectiveDirective,
+        blockedURI: event.blockedURI,
+        sourceFile: event.sourceFile,
+      });
     });
   });
 }
@@ -239,6 +243,6 @@ test('public landing defers login and authenticated application chunks', async (
     document.body.append(script);
     script.remove();
   });
-  await expect.poll(async () => (await policyViolations(page)).some((directive) => directive.startsWith('script-src'))).toBe(true);
+  await expect.poll(async () => (await policyViolations(page)).some(({ directive }) => directive.startsWith('script-src'))).toBe(true);
   expect(await page.evaluate(() => window.__warehouseInlineScriptRan)).toBeUndefined();
 });

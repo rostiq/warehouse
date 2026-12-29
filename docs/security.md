@@ -55,7 +55,9 @@ restricted permissions headers. Auth and inventory responses are marked
 Content-Security-Policy in both Stage and the production static server:
 same-origin scripts, fonts and API connections; same-origin/data images;
 no objects, frames, external form submissions, or inline scripts. Inline
-styles are allowed for existing accessible headless UI positioning. API
+styles are allowed for existing accessible headless UI positioning. Shared Zod
+schemas initialize in browser JIT-less mode before schema construction to
+avoid its eval capability probe; the server keeps its normal configuration. API
 responses retain their own headers, including the Swagger policy. Development
 Vite is not subject to the deployed HTML policy. Distributed rate limiting
 remains a separate hardening task.
