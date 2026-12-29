@@ -25,6 +25,8 @@ import {
   fetchItems,
   fetchItemLevel,
   fetchItemParentOptionsPage,
+  fetchItemMoveOptionsPage,
+  fetchItemMoveOption,
   fetchLocations,
   fetchStockMovesPage,
   loginUser,
@@ -42,6 +44,8 @@ export const warehouseKeys = {
   itemsRoot: () => [...warehouseKeys.all, 'items'] as const,
   items: (filters: ItemsQueryInput) =>
     [...warehouseKeys.itemsRoot(), filters] as const,
+  itemMoveOptions: (search: string) => [...warehouseKeys.itemsRoot(), 'move-options', 'page', search] as const,
+  itemMoveOption: (id: string | undefined) => [...warehouseKeys.itemsRoot(), 'move-options', 'item', id ?? null] as const,
   itemParentOptions: (search: string) => [...warehouseKeys.itemsRoot(), 'parent-options', search] as const,
   itemLevel: (parentItemId?: string) =>
     [...warehouseKeys.itemsRoot(), 'level', parentItemId ?? null] as const,
@@ -136,6 +140,27 @@ export function useItemParentOptionsPageQuery(search: string, enabled: boolean) 
     initialPageParam: null as ItemLevelCursor | null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled,
+  });
+}
+
+export function useItemMoveOptionsPageQuery(search: string, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: warehouseKeys.itemMoveOptions(search),
+    queryFn: ({ pageParam, signal }) => fetchItemMoveOptionsPage(search, pageParam, signal),
+    initialPageParam: null as CreatedAtCursor | null,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled,
+  });
+}
+
+export function useItemMoveOptionQuery(id: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: warehouseKeys.itemMoveOption(id),
+    queryFn: ({ signal }) => {
+      if (!id) throw new Error('Missing stock move item ID');
+      return fetchItemMoveOption(id, signal);
+    },
+    enabled: enabled && id !== undefined,
   });
 }
 

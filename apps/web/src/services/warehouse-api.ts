@@ -5,6 +5,10 @@ import {
   ItemResponseSchema,
   ItemLevelResponseSchema,
   ItemParentOptionsPageResponseSchema,
+  ItemMoveOptionsPageResponseSchema,
+  ItemMoveOptionResponseSchema,
+  type ItemMoveOptionsPageResponse,
+  type ItemMoveOptionDto,
   type ItemParentOptionsPageResponse,
   type ItemLevelCursor,
   type ItemLevelResponse,
@@ -129,6 +133,34 @@ export async function fetchItemParentOptionsPage(
     ItemParentOptionsPageResponseSchema,
     { signal },
   );
+}
+
+export async function fetchItemMoveOptionsPage(
+  search: string,
+  cursor: CreatedAtCursor | null,
+  signal: AbortSignal,
+): Promise<ItemMoveOptionsPageResponse> {
+  const params = new URLSearchParams();
+  if (search) params.set('search', search);
+  appendCreatedAtCursor(params, cursor);
+  const query = params.toString();
+  return apiRequest(
+    query ? `${API_PATH.ITEM_MOVE_OPTIONS_PAGE}?${query}` : API_PATH.ITEM_MOVE_OPTIONS_PAGE,
+    ItemMoveOptionsPageResponseSchema,
+    { signal },
+  );
+}
+
+export async function fetchItemMoveOption(
+  id: string,
+  signal: AbortSignal,
+): Promise<ItemMoveOptionDto> {
+  const data = await apiRequest(
+    `${API_PATH.ITEM_MOVE_OPTIONS}/${encodeURIComponent(id)}`,
+    ItemMoveOptionResponseSchema,
+    { signal },
+  );
+  return data.item;
 }
 
 export async function fetchItemLevel(
