@@ -7,6 +7,7 @@ import {
   signSessionToken,
 } from '../lib/crypto.js';
 import { createLoginAttemptLimiter } from '../lib/login-attempt-limiter.js';
+import { LOGIN_LIMIT } from '../lib/security.constants.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
 import { validateWithSchema } from '../middleware/validate.js';
 import { authenticateUser } from '../services/user.service.js';
@@ -16,7 +17,7 @@ function rateLimited(res: Response, retryAfter: number): void {
   res.status(429).json(createApiErrorResponse(API_ERROR_CODE.LOGIN_RATE_LIMITED));
 }
 
-export function createAuthRouter(): Router {
+export function createAuthRouter(authenticate = authenticateUser): Router {
   const router = Router();
   const limiter = createLoginAttemptLimiter();
 
@@ -32,31 +33,41 @@ export function createAuthRouter(): Router {
       return;
     }
 
-    const accountRetryAfter = limiter.reserveAccount(validation.data.email);
-    if (accountRetryAfter !== null) {
-      rateLimited(res, accountRetryAfter);
+    const release = limiter.reserveInFlight();
+    if (release === null) {
+      rateLimited(res, LOGIN_LIMIT.concurrent.retryAfterSeconds);
       return;
     }
 
-    const result = await authenticateUser(
-      validation.data.email,
-      validation.data.password,
-    );
-
-    if (!result.ok) {
-      if (result.reason === 'inactive_user') {
-        res.status(403).json(createApiErrorResponse(API_ERROR_CODE.ACCOUNT_DEACTIVATED));
+    try {
+      const accountRetryAfter = limiter.reserveAccount(validation.data.email);
+      if (accountRetryAfter !== null) {
+        rateLimited(res, accountRetryAfter);
         return;
       }
 
-      res.status(401).json(createApiErrorResponse(API_ERROR_CODE.INVALID_CREDENTIALS));
-      return;
-    }
+      const result = await authenticate(
+        validation.data.email,
+        validation.data.password,
+      );
 
-    limiter.resetAccount(validation.data.email);
-    const token = signSessionToken(result.user.id, result.user.role);
-    res.cookie(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
-    res.status(200).json({ user: result.user });
+      if (!result.ok) {
+        if (result.reason === 'inactive_user') {
+          res.status(403).json(createApiErrorResponse(API_ERROR_CODE.ACCOUNT_DEACTIVATED));
+          return;
+        }
+
+        res.status(401).json(createApiErrorResponse(API_ERROR_CODE.INVALID_CREDENTIALS));
+        return;
+      }
+
+      limiter.resetAccount(validation.data.email);
+      const token = signSessionToken(result.user.id, result.user.role);
+      res.cookie(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
+      res.status(200).json({ user: result.user });
+    } finally {
+      release();
+    }
   });
 
   router.post('/logout', (_req: Request, res: Response): void => {

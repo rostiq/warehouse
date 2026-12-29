@@ -37,3 +37,22 @@ test('process-wide quota applies even with many different login identities', () 
   now = LOGIN_LIMIT.global.windowMs;
   assert.equal(limiter.reserveGlobal(), null);
 });
+
+
+test('in-flight login admission bounds work and releases capacity exactly once', () => {
+  let now = 0;
+  const limiter = createLoginAttemptLimiter(() => now);
+  const releases = Array.from({ length: LOGIN_LIMIT.concurrent.maxActive }, () => limiter.reserveInFlight());
+  assert.ok(releases.every((release) => typeof release === 'function'));
+  assert.equal(limiter.reserveInFlight(), null);
+  now = LOGIN_LIMIT.global.windowMs;
+  assert.equal(limiter.reserveInFlight(), null);
+  releases[0]();
+  releases[0]();
+  const next = limiter.reserveInFlight();
+  assert.equal(typeof next, 'function');
+  assert.equal(limiter.reserveInFlight(), null);
+  next();
+  releases.slice(1).forEach((release) => release());
+  assert.equal(typeof limiter.reserveInFlight(), 'function');
+});
