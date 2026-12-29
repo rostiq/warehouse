@@ -12,6 +12,7 @@ import {
 import { StockMoveModal, StockMoveHistoryModal } from '@/features/stock-moves';
 import { CreateItemModal } from '../modals/CreateItemModal';
 import { ItemsTable } from './ItemsTable';
+import { PaginatedItemsTable } from './PaginatedItemsTable';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -29,6 +30,7 @@ type ActiveModal =
 
 interface ItemsPanelProps {
   items: readonly ItemWithRelationsDto[];
+  isFiltered: boolean;
   locations: readonly LocationDto[];
   selectedLocation: LocationDto | null;
   search: string;
@@ -42,6 +44,7 @@ interface ItemsPanelProps {
 
 export function ItemsPanel({
   items,
+  isFiltered,
   locations,
   selectedLocation,
   search,
@@ -152,7 +155,11 @@ export function ItemsPanel({
         </div>
 
         <div className="min-w-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-          <ItemsTable rows={nestedRows} state={state} onMove={openMove} />
+          {isFiltered ? (
+            <ItemsTable rows={nestedRows} state={state} onMove={openMove} />
+          ) : (
+            <PaginatedItemsTable onMove={openMove} />
+          )}
         </div>
       </CardContent>
 

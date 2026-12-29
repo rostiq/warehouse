@@ -3,20 +3,27 @@ import type { TableColumn } from '@/components/common/Table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { Messages } from '@/i18n/messages';
-import type { ItemTreeNode } from '@/lib/hierarchy';
+import type { ItemWithRelationsDto } from '@warehouse/shared';
+import type { ReactNode } from 'react';
+
+export interface ItemDisplayRow {
+  item: ItemWithRelationsDto;
+  depth: number;
+  expandControl?: ReactNode;
+}
 
 export type MoveItemHandler = (itemId: string) => void;
 
 export function buildItemColumns(
   t: Messages,
   onMove: MoveItemHandler,
-): TableColumn<ItemTreeNode>[] {
+): TableColumn<ItemDisplayRow>[] {
   return [
     {
       id: 'name',
       header: t.itemName,
       cellClassName: 'whitespace-normal',
-      cell: ({ item, depth }) => (
+      cell: ({ item, depth, expandControl }) => (
         <div className="flex items-center">
           {Array.from({ length: depth }, (_, level) => (
             <span key={level} aria-hidden="true" className="w-[18px] shrink-0" />
@@ -24,6 +31,7 @@ export function buildItemColumns(
           {depth > 0 ? (
             <CornerDownRight className="mr-1.5 size-3.5 shrink-0 text-muted-foreground" />
           ) : null}
+          {expandControl}
           <div>
             <p className="font-medium">{item.name}</p>
             {item.parentItem ? (

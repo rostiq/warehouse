@@ -1,5 +1,6 @@
 import {
   useMutation,
+  useInfiniteQuery,
   useQuery,
   useQueryClient,
   type QueryClient,
@@ -9,6 +10,7 @@ import type {
   CreateLocationInput,
   CreateStockMoveInput,
   ItemsQueryInput,
+  ItemLevelCursor,
   LoginInput,
   UserDto,
 } from '@warehouse/shared';
@@ -20,6 +22,7 @@ import {
   fetchDemoAvailability,
   loginDemo,
   fetchItems,
+  fetchItemLevel,
   fetchLocations,
   fetchStockMoves,
   loginUser,
@@ -37,6 +40,8 @@ export const warehouseKeys = {
   itemsRoot: () => [...warehouseKeys.all, 'items'] as const,
   items: (filters: ItemsQueryInput) =>
     [...warehouseKeys.itemsRoot(), filters] as const,
+  itemLevel: (parentItemId?: string) =>
+    [...warehouseKeys.itemsRoot(), 'level', parentItemId ?? null] as const,
   stockMoves: () => [...warehouseKeys.all, 'stock-moves'] as const,
 };
 
@@ -118,6 +123,15 @@ export function useItemsQuery(filters: ItemsQueryInput, enabled: boolean) {
     queryKey: warehouseKeys.items(filters),
     queryFn: () => fetchItems(filters),
     enabled,
+  });
+}
+
+export function useItemLevelQuery(parentItemId?: string) {
+  return useInfiniteQuery({
+    queryKey: warehouseKeys.itemLevel(parentItemId),
+    queryFn: ({ pageParam, signal }) => fetchItemLevel(parentItemId, pageParam, signal),
+    initialPageParam: null as ItemLevelCursor | null,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
 }
 
