@@ -1,13 +1,14 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { LandingPage } from '@/pages/landing/LandingPage';
 import { navigate, routes, usePathname } from './navigation';
 import { useLanguage } from '@/i18n/useLanguage';
 import { LoginPage } from '@/pages/login/LoginPage';
 import { Button } from '@/components/ui/button';
 import { MainLayout } from '@/layouts/main/MainLayout';
-import { WarehousePage } from '@/pages/warehouse/WarehousePage';
 import { getErrorMessage } from '@/i18n/errors';
 import { useSessionQuery, useDemoAvailabilityQuery } from '@/queries/warehouse-queries';
+
+const WarehousePage = lazy(() => import('@/pages/warehouse/WarehousePage').then((module) => ({ default: module.WarehousePage })));
 
 function App() {
   const { t, language } = useLanguage();
@@ -66,7 +67,9 @@ function App() {
 
   return (
     <MainLayout user={user} demoMode={demoEnabled && user.email === 'stage-admin@warehouse.local'}>
-      <WarehousePage user={user} />
+      <Suspense fallback={<div role="status" className="flex flex-1 items-center justify-center p-4 text-sm text-muted-foreground">{t.checkingSession}</div>}>
+        <WarehousePage user={user} />
+      </Suspense>
     </MainLayout>
   );
 }
