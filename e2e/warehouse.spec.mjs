@@ -150,7 +150,7 @@ test('unfiltered inventory pages roots and expands child levels on demand', asyn
   await page.route('**/api/items**', async (route) => {
     const url = new URL(route.request().url());
     requests.push(url);
-    if (url.pathname !== '/api/items/level') return route.continue();
+    if (url.pathname !== '/api/items/level' || url.searchParams.has('search') || url.searchParams.has('locationId')) return route.continue();
     const parent = url.searchParams.get('parentItemId');
     const after = url.searchParams.get('afterId');
     if (parent === null) {
@@ -204,7 +204,7 @@ test('unfiltered inventory pages roots and expands child levels on demand', asyn
   await page.clock.install();
   await page.clock.pauseAt(new Date(Date.now() + 10_000));
   const search = page.getByPlaceholder('Пошук за SKU або назвою...');
-  const searchRequests = () => requests.filter((url) => url.pathname === '/api/items');
+  const searchRequests = () => requests.filter((url) => url.pathname === '/api/items/level' && url.searchParams.has('search'));
   await search.fill(leaf.sku.slice(0, 4));
   await page.clock.runFor(100);
   await search.fill(leaf.sku.slice(0, 8));
@@ -216,6 +216,21 @@ test('unfiltered inventory pages roots and expands child levels on demand', asyn
   await page.clock.resume();
   await expect(itemRow(leaf)).toBeVisible();
   expect(searchRequests().map((url) => url.searchParams.get('search'))).toEqual([leaf.sku]);
+
+  await search.fill(`TREE-${suffix}`);
+  await expect(itemRow(root)).toBeVisible();
+  await expect(itemRow(child)).toHaveCount(0);
+  await page.getByRole('button', { name: /BIN-A1/ }).first().click();
+  await expect.poll(() => searchRequests().some((url) => url.searchParams.get('locationId') === location.id)).toBe(true);
+  await expect(itemRow(root)).toBeVisible();
+  await expect(page.getByText('Розкрийте вкладені айтеми, щоб переглянути всі збіги за фільтром.')).toBeVisible();
+  await itemRow(root).getByRole('button', { name: `Розкрити вкладені айтеми: ${root.name}` }).click();
+  await expect(itemRow(child)).toBeVisible();
+  expect(searchRequests().some((url) => url.searchParams.get('parentItemId') === root.id &&
+    url.searchParams.get('locationId') === location.id && url.searchParams.get('search') === `TREE-${suffix}`)).toBe(true);
+  await search.fill('no-matching-item-for-' + suffix);
+  await expect(page.getByText('Айтемів за обраним фільтром не знайдено')).toBeVisible();
+  expect(requests.every((url) => url.pathname === '/api/items/level')).toBe(true);
 });
 
 test('normal API exposes no demo route or button', async ({ page }) => {

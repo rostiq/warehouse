@@ -12,7 +12,6 @@ import {
   type ItemParentOptionsPageResponse,
   type ItemLevelCursor,
   type ItemLevelResponse,
-  ItemsResponseSchema,
   LocationResponseSchema,
   LocationsResponseSchema,
   OkResponseSchema,
@@ -94,24 +93,6 @@ export async function createLocation(
   return data.location;
 }
 
-export async function fetchItems(
-  filters: ItemsQueryInput = {},
-  signal?: AbortSignal,
-): Promise<ItemWithRelationsDto[]> {
-  const params = new URLSearchParams();
-  if (filters.locationId) {
-    params.set('locationId', filters.locationId);
-  }
-  if (filters.search) {
-    params.set('search', filters.search);
-  }
-
-  const query = params.toString();
-  const path = query ? `${API_PATH.ITEMS}?${query}` : API_PATH.ITEMS;
-  const data = await apiRequest(path, ItemsResponseSchema, { signal });
-  return data.items;
-}
-
 function appendCreatedAtCursor(params: URLSearchParams, cursor: CreatedAtCursor | null) {
   if (cursor) {
     params.set('afterCreatedAt', cursor.createdAt);
@@ -165,11 +146,14 @@ export async function fetchItemMoveOption(
 
 export async function fetchItemLevel(
   parentItemId: string | undefined,
+  filters: ItemsQueryInput,
   cursor: ItemLevelCursor | null,
   signal: AbortSignal,
 ): Promise<ItemLevelResponse> {
   const params = new URLSearchParams();
   if (parentItemId) params.set('parentItemId', parentItemId);
+  if (filters.locationId) params.set('locationId', filters.locationId);
+  if (filters.search) params.set('search', filters.search);
   appendCreatedAtCursor(params, cursor);
   const query = params.toString();
   return apiRequest(
