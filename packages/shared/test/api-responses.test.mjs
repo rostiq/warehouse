@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  DemoStatusResponseSchema, ItemResponseSchema, ItemsResponseSchema,
+  DemoStatusResponseSchema, ItemResponseSchema, ItemsResponseSchema, ItemLevelQuerySchema, ItemLevelResponseSchema, ITEM_LEVEL_PAGE_SIZE,
   LocationResponseSchema, LocationsResponseSchema, OkResponseSchema,
   StockMoveResponseSchema, StockMovesResponseSchema, UserResponseSchema, UsersResponseSchema,
 } from '../dist/index.js';
@@ -51,4 +51,24 @@ test('invalid DTO fields and response flags are rejected at runtime', () => {
 test('parsed response strips unknown fields', () => {
   const parsed = UserResponseSchema.parse({ user: { ...user, passwordHash: 'not-for-ui' }, extra: true });
   assert.deepEqual(parsed, { user });
+});
+
+test('item hierarchy level query bounds page size and requires a complete cursor', () => {
+  assert.deepEqual(ItemLevelQuerySchema.parse({}), { limit: ITEM_LEVEL_PAGE_SIZE.DEFAULT });
+  assert.equal(ItemLevelQuerySchema.parse({ limit: '2', parentItemId: id }).limit, 2);
+  assert.equal(ItemLevelQuerySchema.parse({ afterCreatedAt: timestamp, afterId: id }).afterId, id);
+  for (const invalid of [
+    { limit: '0' }, { limit: String(ITEM_LEVEL_PAGE_SIZE.MAX + 1) }, { limit: '1.5' },
+    { limit: ['2', '3'] }, { afterId: id }, { afterCreatedAt: timestamp },
+    { parentItemId: 'invalid' }, { search: 'not a level filter' },
+  ]) {
+    assert.equal(ItemLevelQuerySchema.safeParse(invalid).success, false);
+  }
+});
+
+test('item hierarchy level response carries expansion hints and a nullable cursor', () => {
+  const payload = { items: [{ ...item, hasChildren: true }], nextCursor: { createdAt: timestamp, id } };
+  assert.deepEqual(ItemLevelResponseSchema.parse(payload), payload);
+  assert.deepEqual(ItemLevelResponseSchema.parse({ items: [], nextCursor: null }), { items: [], nextCursor: null });
+  assert.equal(ItemLevelResponseSchema.safeParse({ items: [item], nextCursor: null }).success, false);
 });

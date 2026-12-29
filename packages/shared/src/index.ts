@@ -134,6 +134,26 @@ export const ItemsQuerySchema = z.object({
 });
 export type ItemsQueryInput = z.infer<typeof ItemsQuerySchema>;
 
+export const ITEM_LEVEL_PAGE_SIZE = { DEFAULT: 50, MAX: 100 } as const;
+export const ItemLevelCursorSchema = z.object({
+  createdAt: z.iso.datetime(),
+  id: UuidSchema,
+});
+export type ItemLevelCursor = z.infer<typeof ItemLevelCursorSchema>;
+
+export const ItemLevelQuerySchema = z.strictObject({
+  parentItemId: UuidSchema.optional(),
+  limit: z.string().regex(/^[1-9]\d*$/).transform(Number)
+    .pipe(z.number().int().min(1).max(ITEM_LEVEL_PAGE_SIZE.MAX))
+    .default(ITEM_LEVEL_PAGE_SIZE.DEFAULT),
+  afterCreatedAt: ItemLevelCursorSchema.shape.createdAt.optional(),
+  afterId: ItemLevelCursorSchema.shape.id.optional(),
+}).refine(
+  ({ afterCreatedAt, afterId }) => (afterCreatedAt === undefined) === (afterId === undefined),
+  { message: 'Both cursor fields are required together', path: ['afterId'] },
+);
+export type ItemLevelQueryInput = z.infer<typeof ItemLevelQuerySchema>;
+
 export const LocationSummaryDtoSchema = z.object({
   id: UuidSchema,
   code: z.string(),
@@ -198,6 +218,17 @@ export type ItemResponse = z.infer<typeof ItemResponseSchema>;
 
 export const ItemsResponseSchema = z.object({ items: z.array(ItemWithRelationsDtoSchema) });
 export type ItemsResponse = z.infer<typeof ItemsResponseSchema>;
+
+export const ItemLevelRowSchema = ItemWithRelationsDtoSchema.extend({
+  hasChildren: z.boolean(),
+});
+export type ItemLevelRow = z.infer<typeof ItemLevelRowSchema>;
+
+export const ItemLevelResponseSchema = z.object({
+  items: z.array(ItemLevelRowSchema),
+  nextCursor: ItemLevelCursorSchema.nullable(),
+});
+export type ItemLevelResponse = z.infer<typeof ItemLevelResponseSchema>;
 
 export const StockMoveResponseSchema = z.object({ stockMove: StockMoveWithRelationsDtoSchema });
 export type StockMoveResponse = z.infer<typeof StockMoveResponseSchema>;

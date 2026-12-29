@@ -2,6 +2,8 @@ import type {
   CreateItemInput,
   ItemsQueryInput,
   ItemWithRelationsDto,
+  ItemLevelQueryInput,
+  ItemLevelResponse,
   LocationSummaryDto,
   ItemParentSummaryDto,
 } from '@warehouse/shared';
@@ -100,12 +102,16 @@ async function hasParentItemCycle(
   return true;
 }
 
+function itemWithRelationsQuery() {
+  return db.orm.public.Item.include('location', (loc) =>
+    loc.select('id', 'code', 'name', 'type'),
+  ).include('parentItem', (parent) => parent.select('id', 'sku', 'name'));
+}
+
 export async function listItems(
   filters: ItemsQueryInput,
 ): Promise<ItemWithRelationsDto[]> {
-  const baseQuery = db.orm.public.Item.include('location', (loc) =>
-    loc.select('id', 'code', 'name', 'type'),
-  ).include('parentItem', (parent) => parent.select('id', 'sku', 'name'));
+  const baseQuery = itemWithRelationsQuery();
 
   const { locationId, search } = filters;
   const searchPattern = search !== undefined ? `%${search}%` : undefined;
@@ -131,6 +137,30 @@ export async function listItems(
     .all();
 
   return items.map(toItemWithRelationsDto);
+}
+
+export async function listItemLevel({
+  parentItemId, limit, afterCreatedAt, afterId,
+}: ItemLevelQueryInput): Promise<ItemLevelResponse> {
+  const query = itemWithRelationsQuery()
+    .where({ parentItemId: parentItemId ?? null })
+    .include('childItems', (children) => children.count())
+    .orderBy([(item) => item.createdAt.desc(), (item) => item.id.desc()]);
+  const pageQuery = afterCreatedAt !== undefined && afterId !== undefined
+    ? query.cursor({ createdAt: new Date(afterCreatedAt), id: afterId })
+    : query;
+  const rows = await pageQuery.limit(limit + 1).all();
+  const items = rows.slice(0, limit).map((row) => ({
+    ...toItemWithRelationsDto(row),
+    hasChildren: row.childItems > 0,
+  }));
+  const last = items.at(-1);
+  return {
+    items,
+    nextCursor: rows.length > limit && last
+      ? { createdAt: last.createdAt, id: last.id }
+      : null,
+  };
 }
 
 export async function createItem(
