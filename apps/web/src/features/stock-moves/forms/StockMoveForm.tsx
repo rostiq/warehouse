@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import {
   CreateStockMoveSchema,
   type CreateStockMoveInput,
@@ -10,6 +10,7 @@ import { FormDialogActions } from '@/components/common/FormDialogActions';
 import { Input } from '@/components/ui/input';
 import { getErrorMessage, useFormError } from '@/i18n/errors';
 import { useLanguage } from '@/i18n/useLanguage';
+import { ApiError } from '@/lib/api-client';
 import { MoveSelect } from './MoveSelect';
 import { StockMoveItemPicker } from './StockMoveItemPicker';
 import { useItemMoveOptionQuery } from '@/queries/warehouse-queries';
@@ -38,6 +39,7 @@ export function StockMoveForm({
   const [destination, setDestination] = useState<string | null>(null);
   const [quantity, setQuantity] = useState('1');
   const [note, setNote] = useState('');
+  const lastAttempt = useRef<{ signature: string; operationId: string } | null>(null);
 
   const itemQuery = useItemMoveOptionQuery(selected.id, true);
   const item = itemQuery.data ?? selected;
@@ -81,9 +83,17 @@ export function StockMoveForm({
       return;
     }
     try {
-      await onSubmit(parsed.data);
+      const signature = JSON.stringify(parsed.data);
+      if (lastAttempt.current?.signature !== signature) {
+        lastAttempt.current = { signature, operationId: crypto.randomUUID() };
+      }
+      await onSubmit({ ...parsed.data, operationId: lastAttempt.current.operationId });
     } catch (error) {
-      setFormError({ error, fallback: 'moveFailed' });
+      if (error instanceof ApiError && error.code && error.status >= 400 && error.status < 500) {
+        setFormError({ error, fallback: 'moveFailed' });
+      } else {
+        setFormError({ message: undefined, fallback: 'moveUncertainFailed' });
+      }
     }
   }
 

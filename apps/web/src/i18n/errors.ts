@@ -36,6 +36,7 @@ const ukrainianApiErrors = {
   [API_ERROR_CODE.RECEIPT_LOCATION_MISMATCH]: "За наявності залишку надходження можливе лише в поточну локацію",
   [API_ERROR_CODE.INSUFFICIENT_STOCK]: "Недостатньо запасів для проведення руху",
   [API_ERROR_CODE.STOCK_QUANTITY_OUT_OF_RANGE]: "Кількість або зміна залишку виходить за межі допустимої точності",
+  [API_ERROR_CODE.STOCK_MOVE_OPERATION_CONFLICT]: "Ідентифікатор руху вже використано з іншими даними. Перевірте історію рухів.",
   [API_ERROR_CODE.EMAIL_TAKEN]: "Користувач із таким email уже існує",
   [API_ERROR_CODE.DEMO_UNAVAILABLE]: "Деморежим наразі недоступний",
 } satisfies Record<ApiErrorCode, string>;

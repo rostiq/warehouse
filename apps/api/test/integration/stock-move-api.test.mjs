@@ -259,4 +259,101 @@ test('stock movement API persists valid transactions and rejects invalid ones', 
   assert.deepEqual(paged, baseline);
   assert.equal(new Set(paged).size, baseline.length);
 
+  const receiptOperation = randomUUID();
+  const retryReceipt = { operationId: receiptOperation, quantity: 3, toLocationId: destination };
+  const duplicateReceipts = await competingMoves(retryReceipt, retryReceipt);
+  assert.deepEqual(duplicateReceipts.map(({ response }) => response.status), [201, 201]);
+  assert.deepEqual(duplicateReceipts.map(({ json }) => json.stockMove.id), [receiptOperation, receiptOperation]);
+  await verifyState(5, destination, 11);
+  const repeated = await move(retryReceipt);
+  assert.equal(repeated.stockMove.id, receiptOperation);
+  const modified = await move({ ...retryReceipt, quantity: 4 }, 409);
+  assert.equal(ApiErrorResponseSchema.parse(modified).code, API_ERROR_CODE.STOCK_MOVE_OPERATION_CONFLICT);
+  assert.equal('stockMove' in modified, false);
+  await verifyState(5, destination, 11);
+
+  const transferOperation = randomUUID();
+  const keyedTransfer = { operationId: transferOperation, quantity: 5, fromLocationId: destination, toLocationId: source };
+  const transferred = await move(keyedTransfer);
+  assert.equal(transferred.stockMove.id, transferOperation);
+  const repeatedTransfer = await move(keyedTransfer);
+  assert.equal(repeatedTransfer.stockMove.id, transferOperation);
+  assert.equal(repeatedTransfer.stockMove.createdAt, transferred.stockMove.createdAt);
+  await verifyState(5, source, 12);
+
+  const staffEmail = `retry-${suffix}@warehouse.local`;
+  const staffPassword = 'RetryTest12345!';
+  await request('/users', 'POST', { name: 'Retry test staff', email: staffEmail, password: staffPassword, role: 'staff' }, 201);
+  const staffLogin = await request('/auth/login', 'POST', { email: staffEmail, password: staffPassword }, 200, false);
+  const adminCookie = cookie;
+  cookie = staffLogin.response.headers.get('set-cookie').split(';')[0];
+  const otherActor = await move(keyedTransfer, 409);
+  assert.equal(ApiErrorResponseSchema.parse(otherActor).code, API_ERROR_CODE.STOCK_MOVE_OPERATION_CONFLICT);
+  assert.equal('stockMove' in otherActor, false);
+  cookie = adminCookie;
+  await verifyState(5, source, 12);
+
+  const otherItem = (await request('/items', 'POST', {
+    name: 'Operation conflict fixture', sku: `OP-${suffix}`, unit: 'pcs', quantity: 2, locationId: source,
+  }, 201)).json.item;
+  const sharedOperation = randomUUID();
+  const gate = new pg.Client({ connectionString: databaseUrl });
+  await gate.connect();
+  const lockId = 20261229;
+  let racingRequests;
+  try {
+    await gate.query(`
+      CREATE FUNCTION warehouse_test_hold_operation() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        PERFORM pg_advisory_xact_lock(${lockId}::bigint);
+        RETURN NEW;
+      END;
+      $$;
+      CREATE TRIGGER warehouse_test_hold_operation BEFORE INSERT ON "StockMove"
+      FOR EACH ROW WHEN (NEW.id = '${sharedOperation}')
+      EXECUTE FUNCTION warehouse_test_hold_operation();
+    `);
+    try {
+      await gate.query('SELECT pg_advisory_lock($1::bigint)', [lockId]);
+      racingRequests = Promise.allSettled([item.id, otherItem.id].map((itemId) =>
+        request('/stock-moves', 'POST', { operationId: sharedOperation, itemId, quantity: 1, toLocationId: source }, null),
+      ));
+      const deadline = Date.now() + 5_000;
+      while (true) {
+        await gate.query('SELECT pg_stat_clear_snapshot()');
+        const { rows } = await gate.query(`
+          SELECT count(*)::int AS waiting
+          FROM pg_stat_activity
+          WHERE datname = current_database() AND pid <> pg_backend_pid()
+            AND wait_event_type = 'Lock' AND wait_event = 'advisory'
+            AND query ILIKE '%StockMove%'
+        `);
+        if (rows[0].waiting >= 2) break;
+        assert.ok(Date.now() < deadline, 'Each distinct item transaction must reach the held insert before release');
+        await delay(20);
+      }
+    } finally {
+      await gate.query('SELECT pg_advisory_unlock($1::bigint)', [lockId]);
+      if (racingRequests) await racingRequests;
+      await gate.query('DROP TRIGGER warehouse_test_hold_operation ON "StockMove"; DROP FUNCTION warehouse_test_hold_operation()');
+    }
+  } finally {
+    await gate.end();
+  }
+  assert.ok(racingRequests);
+  const twoItems = (await racingRequests).map((result) => {
+    if (result.status === 'rejected') throw result.reason;
+    return result.value;
+  });
+  assert.deepEqual(twoItems.map(({ response }) => response.status).sort(), [201, 409]);
+  assert.equal(ApiErrorResponseSchema.parse(twoItems.find(({ response }) => response.status === 409).json).code,
+    API_ERROR_CODE.STOCK_MOVE_OPERATION_CONFLICT);
+  const winner = twoItems.find(({ response }) => response.status === 201).json.stockMove;
+  assert.equal(winner.id, sharedOperation);
+  const storedItems = (await request('/items')).json.items;
+  assert.equal(storedItems.find(({ id }) => id === item.id).quantity, winner.itemId === item.id ? 6 : 5);
+  assert.equal(storedItems.find(({ id }) => id === otherItem.id).quantity, winner.itemId === otherItem.id ? 3 : 2);
+  assert.equal((await request('/stock-moves')).json.stockMoves.filter(({ id }) => id === sharedOperation).length, 1);
+
+
 });

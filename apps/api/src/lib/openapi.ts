@@ -162,9 +162,9 @@ export function createOpenApiDocument() {
         get: { summary: 'List stock movement history', responses: { 200: jsonResponse('History', 'StockMovesResponse'), ...errors(401, 500) } },
         post: {
           summary: 'Record receipt, dispatch or transfer',
-          description: 'At least one endpoint is required; source and destination must differ. A dispatch cannot exceed available stock. A transfer must move the entire positive item balance. A receipt for an item with stock must use its current location; an empty item may receive stock at another location.',
+          description: 'At least one endpoint is required; source and destination must differ. A dispatch cannot exceed available stock. A transfer must move the entire positive item balance. A receipt for an item with stock must use its current location; an empty item may receive stock at another location. Supply an operationId (UUID v4) for a new movement and reuse it with the same details when retrying an uncertain result; a matching committed movement is returned without changing stock again. Reusing an ID with different details or another user returns 409.',
           requestBody: requestBody('CreateStockMove'),
-          responses: { 201: jsonResponse('Movement recorded', 'StockMoveResponse'), ...errors(400, 401, 403, 404, 413, 500) },
+          responses: { 201: jsonResponse('Movement recorded or matching prior movement returned', 'StockMoveResponse'), ...errors(400, 401, 403, 404, 409, 413, 500) },
         },
       },
     },

@@ -98,6 +98,7 @@ const uk = {
   postMove: 'Провести рух',
   checkMove: 'Перевірте параметри руху',
   moveFailed: 'Не вдалося провести рух запасів',
+  moveUncertainFailed: 'Результат руху не підтверджено. Повторіть цей самий рух без змін або перевірте історію перед новим рухом.',
 
   history: 'Журнал рухів запасів',
   latestFirst: 'Останні операції у зворотному хронологічному порядку',
@@ -215,6 +216,7 @@ const en: Messages = {
   postMove: 'Post move',
   checkMove: 'Check the stock move details',
   moveFailed: 'Could not post the stock move',
+  moveUncertainFailed: 'Movement result is not confirmed. Retry without changing the details, or check history before starting a new movement.',
 
   history: 'Stock move history',
   latestFirst: 'Recent transactions, newest first',

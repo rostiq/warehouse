@@ -8,6 +8,9 @@ test('OpenAPI document describes protected stock movements and public readiness'
   assert.deepEqual(document.security, [{ sessionCookie: [] }]);
   assert.deepEqual(document.paths['/ready'].get.security, []);
   assert.ok(document.paths['/stock-moves'].post.responses['400']);
+  assert.ok(document.paths['/stock-moves'].post.responses['409']);
+  assert.ok(document.components.schemas.CreateStockMove.properties.operationId);
+  assert.ok(!document.components.schemas.CreateStockMove.required.includes('operationId'));
   assert.equal(document.paths['/stock-moves'].post.requestBody.content['application/json'].schema.$ref,
     '#/components/schemas/CreateStockMove');
   assert.ok(document.components.schemas.CreateStockMove.properties.quantity.exclusiveMinimum === 0);

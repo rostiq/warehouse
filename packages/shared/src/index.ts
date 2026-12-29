@@ -96,6 +96,7 @@ export type ItemMoveOptionDto = z.infer<typeof ItemMoveOptionDtoSchema>;
 
 export const CreateStockMoveSchema = z
   .object({
+    operationId: z.uuidv4().toLowerCase().optional(),
     itemId: UuidSchema,
     fromLocationId: UuidSchema.nullish(),
     toLocationId: UuidSchema.nullish(),

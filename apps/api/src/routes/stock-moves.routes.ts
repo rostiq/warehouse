@@ -44,6 +44,9 @@ stockMovesRouter.post(
     const result = await createStockMove(validation.data, req.user.id);
     if (!result.ok) {
       switch (result.reason) {
+        case 'operation_conflict':
+          res.status(409).json(createApiErrorResponse(API_ERROR_CODE.STOCK_MOVE_OPERATION_CONFLICT));
+          return;
         case 'item_not_found':
           res.status(404).json(createApiErrorResponse(API_ERROR_CODE.ITEM_NOT_FOUND));
           return;
