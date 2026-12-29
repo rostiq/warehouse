@@ -1,4 +1,5 @@
 import { z } from 'zod';
+export * from './api-errors.js';
 
 export const UuidSchema = z.uuid();
 export type Uuid = z.infer<typeof UuidSchema>;
@@ -86,11 +87,6 @@ export const ItemDtoSchema = z.object({
   updatedAt: z.iso.datetime(),
 });
 export type ItemDto = z.infer<typeof ItemDtoSchema>;
-
-export const STOCK_MOVE_ERROR = {
-  FULL_TRANSFER_REQUIRED: 'Transfer quantity must equal the entire item balance',
-  RECEIPT_LOCATION_MISMATCH: 'Receipt must use the current location while stock remains',
-} as const;
 
 export const CreateStockMoveSchema = z
   .object({

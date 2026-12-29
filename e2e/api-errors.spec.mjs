@@ -55,3 +55,27 @@ test('malformed successful login cannot populate the session cache', async ({ pa
   await expect(page.getByRole('alert').getByText(invalidResponseMessage)).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test('typed API errors localize by code regardless of server message', async ({ page }) => {
+  await page.route('**/api/auth/me', (route) => route.fulfill({ status: 401, json: { error: 'Authentication required' } }));
+  await page.route('**/api/auth/login', (route) => route.fulfill({ status: 401, json: { code: 'INVALID_CREDENTIALS', error: 'Changed server wording' } }));
+  await page.goto('/login');
+  await page.locator('#login-email').fill('fixture@example.com');
+  await page.locator('#login-password').fill('test-password');
+  await page.getByRole('button', { name: 'Увійти в систему' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Неправильна електронна адреса або пароль');
+});
+
+test('typed validation errors preserve field-level feedback', async ({ page }) => {
+  await page.route('**/api/auth/me', (route) => route.fulfill({ status: 401, json: { error: 'Authentication required' } }));
+  await page.route('**/api/auth/login', (route) => route.fulfill({
+    status: 400, json: { code: 'VALIDATION_FAILED', error: {
+      message: 'Validation failed', fieldErrors: { email: ['Invalid email address'] }, formErrors: [],
+    } },
+  }));
+  await page.goto('/login');
+  await page.locator('#login-email').fill('fixture@example.com');
+  await page.locator('#login-password').fill('test-password');
+  await page.getByRole('button', { name: 'Увійти в систему' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Введіть коректну електронну адресу');
+});

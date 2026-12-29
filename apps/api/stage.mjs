@@ -43,16 +43,17 @@ export function registerStageDemo(app, env, { findAdmin, signSessionToken, getSe
     return res.json({ enabled: true });
   });
   app.post('/api/demo/login', async (req, res) => {
+    const { API_ERROR_CODE, createApiErrorResponse } = await import('@warehouse/shared');
     res.setHeader('Cache-Control', 'no-store');
     // No cross-site POSTs (including a form submission that would replace the session).
     if (!STAGE_ORIGINS.has(req.get('origin')) ||
         (req.get('sec-fetch-site') && req.get('sec-fetch-site') !== 'same-origin')) {
-      return res.status(403).json({ error: 'Demo unavailable' });
+      return res.status(403).json(createApiErrorResponse(API_ERROR_CODE.DEMO_UNAVAILABLE));
     }
     try {
       const user = await findAdmin();
       if (!user || !user.isActive || user.email !== STAGE_ADMIN_EMAIL || user.role !== 'admin') {
-        return res.status(503).json({ error: 'Demo unavailable' });
+        return res.status(503).json(createApiErrorResponse(API_ERROR_CODE.DEMO_UNAVAILABLE));
       }
       const token = signSessionToken(user.id, user.role, DEMO_TTL_SECONDS);
       res.cookie(cookieName, token, {
@@ -62,7 +63,7 @@ export function registerStageDemo(app, env, { findAdmin, signSessionToken, getSe
       return res.json({ ok: true });
     } catch {
       console.error('Stage demo login failed');
-      return res.status(503).json({ error: 'Demo unavailable' });
+      return res.status(503).json(createApiErrorResponse(API_ERROR_CODE.DEMO_UNAVAILABLE));
     }
   });
 }

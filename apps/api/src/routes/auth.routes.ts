@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from 'express';
-import { LoginSchema } from '@warehouse/shared';
+import { LoginSchema, API_ERROR_CODE, createApiErrorResponse, createValidationErrorResponse } from '@warehouse/shared';
 import {
   getClearSessionCookieOptions,
   getSessionCookieOptions,
@@ -15,7 +15,7 @@ export const authRouter = Router();
 authRouter.post('/login', async (req: Request, res: Response): Promise<void> => {
   const validation = validateWithSchema(LoginSchema, req.body);
   if (!validation.ok) {
-    res.status(400).json({ error: validation.error });
+    res.status(400).json(createValidationErrorResponse(validation.error));
     return;
   }
 
@@ -26,11 +26,11 @@ authRouter.post('/login', async (req: Request, res: Response): Promise<void> => 
 
   if (!result.ok) {
     if (result.reason === 'inactive_user') {
-      res.status(403).json({ error: 'Account is deactivated' });
+      res.status(403).json(createApiErrorResponse(API_ERROR_CODE.ACCOUNT_DEACTIVATED));
       return;
     }
 
-    res.status(401).json({ error: 'Invalid email or password' });
+    res.status(401).json(createApiErrorResponse(API_ERROR_CODE.INVALID_CREDENTIALS));
     return;
   }
 
@@ -46,7 +46,7 @@ authRouter.post('/logout', (_req: Request, res: Response): void => {
 
 authRouter.get('/me', requireAuth, (req: Request, res: Response): void => {
   if (!req.user) {
-    res.status(401).json({ error: 'Authentication required' });
+    res.status(401).json(createApiErrorResponse(API_ERROR_CODE.AUTH_REQUIRED));
     return;
   }
 

@@ -1,4 +1,6 @@
 import {
+  API_ERROR_CODE,
+  API_ERROR_MESSAGE,
   DemoStatusResponseSchema,
   ItemResponseSchema,
   ItemsResponseSchema,
@@ -55,7 +57,7 @@ export async function loginDemo(): Promise<UserDto> {
   await apiRequest(API_PATH.DEMO_LOGIN, OkResponseSchema, { method: 'POST' });
   const user = await fetchCurrentUser();
   if (!user) {
-    throw new ApiError(HTTP_STATUS.UNAUTHORIZED, 'Demo unavailable');
+    throw new ApiError(HTTP_STATUS.UNAUTHORIZED, API_ERROR_MESSAGE[API_ERROR_CODE.DEMO_UNAVAILABLE], {}, API_ERROR_CODE.DEMO_UNAVAILABLE);
   }
   return user;
 }

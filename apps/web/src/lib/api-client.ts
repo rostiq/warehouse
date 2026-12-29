@@ -1,3 +1,4 @@
+import { API_ERROR_CODE, ApiErrorResponseSchema, type ApiErrorCode } from '@warehouse/shared';
 import { API_BASE_URL, CONTENT_TYPE_HEADER, INVALID_API_RESPONSE_MESSAGE, JSON_MEDIA_TYPE } from './api.constants';
 
 interface ResponseSchema<T> {
@@ -6,16 +7,19 @@ interface ResponseSchema<T> {
 
 export class ApiError extends Error {
   public readonly status: number;
+  public readonly code: ApiErrorCode | undefined;
   public readonly fieldErrors: Record<string, string[] | undefined>;
 
   constructor(
     status: number,
     message: string,
     fieldErrors: Record<string, string[] | undefined> = {},
+    code?: ApiErrorCode,
   ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
     this.fieldErrors = fieldErrors;
   }
 }
@@ -35,6 +39,19 @@ function extractApiError(
   const fallbackMessage = `HTTP ${status}`;
   if (!isRecord(payload)) {
     return new ApiError(status, fallbackMessage);
+  }
+
+  const structured = ApiErrorResponseSchema.safeParse(payload);
+  if (structured.success) {
+    const { code, error } = structured.data;
+    if (code !== API_ERROR_CODE.VALIDATION_FAILED && typeof error === 'string') {
+      return new ApiError(status, error, {}, code);
+    }
+    if (typeof error !== 'string') {
+      const firstFieldMsg = Object.values(error.fieldErrors).flat().find(Boolean);
+      const firstFormMsg = error.formErrors.find(Boolean);
+      return new ApiError(status, firstFieldMsg ?? firstFormMsg ?? error.message, error.fieldErrors, code);
+    }
   }
 
   const rawError = payload.error;

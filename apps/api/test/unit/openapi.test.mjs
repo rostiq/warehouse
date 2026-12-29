@@ -14,3 +14,12 @@ test('OpenAPI document describes protected stock movements and public readiness'
   assert.ok(document.components.schemas.CreateStockMove.required.includes('itemId'));
   assert.ok(document.components.schemas.StockMoveResponse.properties.stockMove);
 });
+
+test('OpenAPI documents coded domain and structured validation errors', () => {
+  const document = createOpenApiDocument();
+  const errors = document.components.schemas.Error.anyOf;
+  assert.equal(errors.length, 2);
+  assert.ok(errors.some((branch) => branch.properties.code.enum?.includes('SKU_TAKEN')));
+  assert.ok(errors.some((branch) => branch.properties.code.const === 'VALIDATION_FAILED' && branch.properties.error.properties.fieldErrors));
+  assert.equal(document.paths['/items'].post.responses['409'].content['application/json'].schema.$ref, '#/components/schemas/Error');
+});
