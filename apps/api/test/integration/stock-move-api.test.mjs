@@ -207,4 +207,20 @@ test('stock movement API persists valid transactions and rejects invalid ones', 
   await verifyState(0, accepted.json.stockMove.toLocationId, 9);
   await move({ quantity: 2, toLocationId: destination });
   await verifyState(2, destination, 10);
+
+  const hugeItem = (await request('/items', 'POST', {
+    name: 'Numeric stock boundary', sku: `LARGE-${suffix}`, unit: 'pcs',
+    quantity: 1e308, locationId: source,
+  }, 201)).json.item;
+  for (const movement of [
+    { quantity: 1e308, toLocationId: source },
+    { quantity: 1, toLocationId: source },
+    { quantity: 1, fromLocationId: source },
+  ]) {
+    const rejected = await request('/stock-moves', 'POST', { itemId: hugeItem.id, ...movement }, 400);
+    assert.equal(ApiErrorResponseSchema.parse(rejected.json).code, API_ERROR_CODE.STOCK_QUANTITY_OUT_OF_RANGE);
+  }
+  const hugeStored = (await request('/items?' + new URLSearchParams({ search: hugeItem.sku }))).json.items;
+  assert.equal(ItemWithRelationsDtoSchema.parse(hugeStored.find(({ id }) => id === hugeItem.id)).quantity, hugeItem.quantity);
+  assert.ok((await request('/stock-moves')).json.stockMoves.every((entry) => entry.itemId !== hugeItem.id));
 });
