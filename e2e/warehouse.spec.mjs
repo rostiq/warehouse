@@ -201,9 +201,21 @@ test('unfiltered inventory pages roots and expands child levels on demand', asyn
   await expect(itemRow(otherRoot)).toBeVisible();
   expect(requests.every((url) => url.pathname === '/api/items/level')).toBe(true);
 
-  await page.getByPlaceholder('Пошук за SKU або назвою...').fill(leaf.sku);
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 10_000));
+  const search = page.getByPlaceholder('Пошук за SKU або назвою...');
+  const searchRequests = () => requests.filter((url) => url.pathname === '/api/items');
+  await search.fill(leaf.sku.slice(0, 4));
+  await page.clock.runFor(100);
+  await search.fill(leaf.sku.slice(0, 8));
+  await page.clock.runFor(100);
+  await search.fill(leaf.sku);
+  await page.clock.runFor(100);
+  expect(searchRequests()).toHaveLength(0);
+  await page.clock.runFor(250);
   await expect(itemRow(leaf)).toBeVisible();
-  expect(requests.some((url) => url.pathname === '/api/items' && url.searchParams.get('search') === leaf.sku)).toBe(true);
+  expect(searchRequests().map((url) => url.searchParams.get('search'))).toEqual([leaf.sku]);
+  await page.clock.resume();
 });
 
 test('normal API exposes no demo route or button', async ({ page }) => {
