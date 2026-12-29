@@ -41,7 +41,9 @@ warehouse/
 │       │   ├── lib/           # api-client, hierarchy, utils
 │       │   ├── styles/        # Global CSS
 │       │   └── main.tsx
-│       └── server.mjs         # Production static server + /api proxy
+│       ├── server.mjs         # Production static server and request routing
+│       ├── server-proxy.mjs   # Same-origin API proxy and header filtering
+│       └── server.constants.mjs # Web server limits and static types
 ├── packages/
 │   └── shared/src/index.ts    # Shared Zod schemas, types, constants
 ├── Procfile
@@ -196,7 +198,8 @@ point these suites at a real inventory database or production account. Keep
 architecture decisions in `docs/adr/`. Run `npm run lint -w apps/web -- --max-warnings=0`
 for frontend changes. Root TypeScript 6 is pinned for ESLint compatibility; API
 and shared retain TypeScript 7 in their own workspaces. Health monitor scripts
-and tests live in `scripts/` and `scripts/test/`.
+and tests live in `scripts/` and `scripts/test/`. Standalone web proxy contract
+tests also live in `scripts/test/` and use isolated local HTTP fixtures.
 
 ## Performance
 

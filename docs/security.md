@@ -57,3 +57,29 @@ frontend CSP and distributed rate limiting are separate hardening tasks.
 Sessions remain signed stateless cookies; logout clears the browser cookie
 but does not revoke an already copied token before its expiry. Account status
 and role are checked against the database on protected requests.
+
+## Production web proxy
+
+The standalone web server accepts origin-form request paths, rejects malformed
+or ambiguous path encoding and dot segments, and proxies only the API path
+boundary. `API_ORIGIN` must be an HTTP(S) origin without credentials, path,
+query or fragment; an invalid or absent value returns 502 for API calls while
+static pages remain available. Client forwarding identity headers are not
+trusted or relayed. Connection-specific headers are filtered in both directions
+(including names nominated in the Connection header, per RFC 9110 §7.6.1).
+Cookies, request bodies, query strings and API status codes are preserved.
+
+Header and request timeouts are 15 and 30 seconds respectively. The upstream
+request has a separate 30-second deadline covering the full response; a timeout
+before response headers produces 504, and a timeout or upstream failure after
+headers closes the incomplete response. Client disconnects cancel upstream
+requests. These values are code defaults in `apps/web/server.constants.mjs`;
+revisit the upstream deadline if future exports or streaming endpoints need
+longer. The proxy does not support upgrades or tunneling.
+
+Static GET and HEAD requests retain SPA fallback for extensionless page paths;
+missing assets return 404, and other static methods return 405. The static root
+is expected to contain trusted build artifacts only. Local HTTP fixtures test
+these contracts in the required CI job, without contacting production. Render
+Stage uses the combined API/static service, so this standalone proxy is tested
+locally and in CI rather than by changing Stage's runtime configuration.
