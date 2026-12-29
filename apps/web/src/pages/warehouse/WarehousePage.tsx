@@ -21,12 +21,13 @@ export function WarehousePage({ user }: WarehousePageProps) {
   const locationsQuery = useLocationsQuery(true);
 
   const trimmedSearch = search.trim();
+  const isFiltered = Boolean(trimmedSearch || selectedLocationId);
   const filteredItemsQuery = useItemsQuery(
     {
       locationId: selectedLocationId ?? undefined,
       search: trimmedSearch.length > 0 ? trimmedSearch : undefined,
     },
-    true,
+    isFiltered,
   );
 
   const locations = locationsQuery.data ?? [];
@@ -50,6 +51,7 @@ export function WarehousePage({ user }: WarehousePageProps) {
 
       <ItemsPanel
         items={filteredItems}
+        isFiltered={isFiltered}
         locations={locations}
         selectedLocation={selectedLocation}
         search={search}

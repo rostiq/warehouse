@@ -13,5 +13,6 @@ export const API_PATH = {
   DEMO_LOGIN: '/api/demo/login',
   LOCATIONS: '/api/locations',
   ITEMS: '/api/items',
+  ITEM_LEVEL: '/api/items/level',
   STOCK_MOVES: '/api/stock-moves',
 } as const;

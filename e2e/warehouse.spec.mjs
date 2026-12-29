@@ -117,6 +117,95 @@ test('warehouse panels fill desktop height and scroll independently; mobile stac
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test('unfiltered inventory pages roots and expands child levels on demand', async ({ page }) => {
+  const login = await page.request.post('/api/auth/login', {
+    data: { email: 'admin@warehouse.local', password: 'Admin12345!' },
+  });
+  expect(login.status()).toBe(200);
+  const { locations } = await (await page.request.get('/api/locations')).json();
+  const location = locations.find((entry) => entry.code === 'BIN-A1');
+  expect(location).toBeDefined();
+  const suffix = randomUUID().slice(0, 8);
+
+  async function createFixture(label, parentItemId) {
+    const response = await page.request.post('/api/items', {
+      data: {
+        sku: `TREE-${suffix}-${label}`,
+        name: `Tree ${label} ${suffix}`,
+        unit: 'pcs', quantity: 1, locationId: location.id, parentItemId,
+      },
+    });
+    expect(response.status()).toBe(201);
+    return (await response.json()).item;
+  }
+
+  const otherRoot = await createFixture('other');
+  const root = await createFixture('pallet');
+  const sibling = await createFixture('sibling', root.id);
+  const child = await createFixture('box', root.id);
+  const leaf = await createFixture('unit', child.id);
+  const cursor = (item) => ({ createdAt: item.createdAt, id: item.id });
+  const row = (item, hasChildren = false) => ({ ...item, hasChildren });
+  const requests = [];
+  await page.route('**/api/items**', async (route) => {
+    const url = new URL(route.request().url());
+    requests.push(url);
+    if (url.pathname !== '/api/items/level') return route.continue();
+    const parent = url.searchParams.get('parentItemId');
+    const after = url.searchParams.get('afterId');
+    if (parent === null) {
+      if (after) {
+        expect(after).toBe(root.id);
+        expect(url.searchParams.get('afterCreatedAt')).toBe(root.createdAt);
+        return route.fulfill({ json: { items: [row(otherRoot)], nextCursor: null } });
+      }
+      return route.fulfill({ json: { items: [row(root, true)], nextCursor: cursor(root) } });
+    }
+    if (parent === root.id) {
+      if (after) {
+        expect(after).toBe(child.id);
+        expect(url.searchParams.get('afterCreatedAt')).toBe(child.createdAt);
+        return route.fulfill({ json: { items: [row(sibling)], nextCursor: null } });
+      }
+      return route.fulfill({ json: { items: [row(child, true)], nextCursor: cursor(child) } });
+    }
+    expect(parent).toBe(child.id);
+    return route.fulfill({ json: { items: [row(leaf)], nextCursor: null } });
+  });
+
+  await page.goto('/app');
+  const inventory = page.getByRole('table', { name: 'Айтеми та вкладеність' });
+  const itemRow = (item) => inventory.getByRole('row').filter({ has: page.getByText(item.sku, { exact: true }) });
+  await expect(itemRow(root)).toBeVisible();
+  await expect(itemRow(otherRoot)).toHaveCount(0);
+  await expect(itemRow(child)).toHaveCount(0);
+  expect(requests.every((url) => url.pathname === '/api/items/level' && !url.searchParams.has('parentItemId'))).toBe(true);
+
+  await inventory.getByRole('button', { name: 'Завантажити ще', exact: true }).click();
+  await expect(itemRow(otherRoot)).toBeVisible();
+  const expandRoot = itemRow(root).getByRole('button', { name: `Розкрити вкладені айтеми: ${root.name}` });
+  await expandRoot.click();
+  await expect(itemRow(child)).toBeVisible();
+  await expect(itemRow(leaf)).toHaveCount(0);
+  await expect(itemRow(root).getByRole('button', { name: `Згорнути вкладені айтеми: ${root.name}` })).toHaveAttribute('aria-expanded', 'true');
+
+  await itemRow(child).getByRole('button', { name: `Розкрити вкладені айтеми: ${child.name}` }).click();
+  await expect(itemRow(leaf)).toBeVisible();
+  await inventory.getByRole('button', { name: `Завантажити ще: ${root.name}` }).click();
+  await expect(itemRow(sibling)).toBeVisible();
+  await expect(itemRow(leaf)).toBeVisible();
+  await itemRow(root).getByRole('button', { name: `Згорнути вкладені айтеми: ${root.name}` }).click();
+  await expect(itemRow(child)).toHaveCount(0);
+  await expect(itemRow(leaf)).toHaveCount(0);
+  await expect(itemRow(sibling)).toHaveCount(0);
+  await expect(itemRow(otherRoot)).toBeVisible();
+  expect(requests.every((url) => url.pathname === '/api/items/level')).toBe(true);
+
+  await page.getByPlaceholder('Пошук за SKU або назвою...').fill(leaf.sku);
+  await expect(itemRow(leaf)).toBeVisible();
+  expect(requests.some((url) => url.pathname === '/api/items' && url.searchParams.get('search') === leaf.sku)).toBe(true);
+});
+
 test('normal API exposes no demo route or button', async ({ page }) => {
   expect((await page.request.get('/api/demo/status')).status()).toBe(404);
   expect((await page.request.post('/api/demo/login', {
@@ -143,7 +232,10 @@ test('Stage demo UI enters the shared admin session without sending a password',
     ? route.fulfill({ json: { user } })
     : route.fulfill({ status: 401, json: { error: 'Authentication required' } }));
   await page.route('**/api/locations', (route) => route.fulfill({ json: { locations: [] } }));
-  await page.route('**/api/items**', (route) => route.fulfill({ json: { items: [] } }));
+  await page.route('**/api/items**', (route) => route.fulfill({
+    json: new URL(route.request().url()).pathname === '/api/items/level'
+      ? { items: [], nextCursor: null } : { items: [] },
+  }));
   await page.route('**/api/stock-moves', (route) => route.fulfill({ json: { stockMoves: [] } }));
   await page.route('**/api/auth/logout', async (route) => {
     signedIn = false;

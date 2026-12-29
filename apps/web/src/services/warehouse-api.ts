@@ -3,6 +3,9 @@ import {
   API_ERROR_MESSAGE,
   DemoStatusResponseSchema,
   ItemResponseSchema,
+  ItemLevelResponseSchema,
+  type ItemLevelCursor,
+  type ItemLevelResponse,
   ItemsResponseSchema,
   LocationResponseSchema,
   LocationsResponseSchema,
@@ -98,6 +101,25 @@ export async function fetchItems(
   const path = query ? `${API_PATH.ITEMS}?${query}` : API_PATH.ITEMS;
   const data = await apiRequest(path, ItemsResponseSchema);
   return data.items;
+}
+
+export async function fetchItemLevel(
+  parentItemId: string | undefined,
+  cursor: ItemLevelCursor | null,
+  signal: AbortSignal,
+): Promise<ItemLevelResponse> {
+  const params = new URLSearchParams();
+  if (parentItemId) params.set('parentItemId', parentItemId);
+  if (cursor) {
+    params.set('afterCreatedAt', cursor.createdAt);
+    params.set('afterId', cursor.id);
+  }
+  const query = params.toString();
+  return apiRequest(
+    query ? `${API_PATH.ITEM_LEVEL}?${query}` : API_PATH.ITEM_LEVEL,
+    ItemLevelResponseSchema,
+    { signal },
+  );
 }
 
 export async function createItem(
