@@ -917,6 +917,15 @@
                 },
                 {
                   "columns": [
+                    "createdAt",
+                    "id"
+                  ],
+                  "name": "Item_created_id_idx_3855cff1",
+                  "prefix": "Item_created_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "locationId"
                   ],
                   "name": "Item_locationId_idx_7aae3038",
@@ -1370,7 +1379,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "f235d7ece4599a04850510550d57d34ef249f5343258f50267729207da9dd893"
+    "storageHash": "988263efc4b8dfd1ad59eab91b694aa8d1b4fecc858fb0a5ffbafdee917553b4"
   },
   "execution": {
     "executionHash": "9382dc05a98931c4ab6e4fffe719776d64ea6152e79f491f9488f331b1c47f55",

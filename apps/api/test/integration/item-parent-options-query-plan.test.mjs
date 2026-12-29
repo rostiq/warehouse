@@ -45,6 +45,21 @@ test('measure stable parent option paging with and without a global ordering ind
   try {
     await client.query('BEGIN');
     await client.query("SET LOCAL statement_timeout = '15s'");
+    const indexes = await client.query(`SELECT access.amname, idx.indpred IS NULL AS is_global
+      FROM pg_index AS idx
+      JOIN pg_class AS tbl ON tbl.oid = idx.indrelid
+      JOIN pg_namespace AS ns ON ns.oid = tbl.relnamespace
+      JOIN pg_class AS index_relation ON index_relation.oid = idx.indexrelid
+      JOIN pg_am AS access ON access.oid = index_relation.relam
+      JOIN pg_attribute AS first_key ON first_key.attrelid = tbl.oid AND first_key.attnum = idx.indkey[0]
+      JOIN pg_attribute AS second_key ON second_key.attrelid = tbl.oid AND second_key.attnum = idx.indkey[1]
+      WHERE ns.nspname = 'public' AND tbl.relname = 'Item'
+        AND idx.indisvalid AND idx.indisready AND idx.indnkeyatts = 2
+        AND first_key.attname = 'createdAt' AND second_key.attname = 'id'`);
+    assert.ok(indexes.rows.some(({ amname, is_global }) => amname === 'btree' && is_global),
+      'migrations must create the global ordering index');
+    assert.ok(indexes.rows.some(({ amname, is_global }) => amname === 'btree' && !is_global),
+      'migrations must retain the partial ordering index for roots');
     await client.query(`CREATE TEMP TABLE ${TABLE} ON COMMIT DROP AS
       SELECT "id", "sku", "name", "createdAt", "parentItemId" FROM "Item" WITH NO DATA`);
     await client.query(`ALTER TABLE pg_temp.${TABLE} ADD PRIMARY KEY ("id")`);
