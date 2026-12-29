@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'f78df5a1e768fc16aa8b98b16421236b1b598958ac483cf2d65a37f099941cb5'>;
+  StorageHashBase<'f235d7ece4599a04850510550d57d34ef249f5343258f50267729207da9dd893'>;
 export type ExecutionHash =
   ExecutionHashBase<'9382dc05a98931c4ab6e4fffe719776d64ea6152e79f491f9488f331b1c47f55'>;
 export type ProfileHash =
@@ -518,6 +518,19 @@ type ContractBase = Omit<
                   readonly name: 'Item_parentItemId_idx_58348ae6';
                   readonly prefix: 'Item_parentItemId_idx';
                   readonly columns: readonly ['parentItemId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Item_parent_created_id_idx_ea3afba5';
+                  readonly prefix: 'Item_parent_created_id_idx';
+                  readonly columns: readonly ['parentItemId', 'createdAt', 'id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Item_root_created_id_idx_18522f49';
+                  readonly prefix: 'Item_root_created_id_idx';
+                  readonly columns: readonly ['createdAt', 'id'];
+                  readonly where: '"parentItemId" IS NULL';
                   readonly unique: false;
                 },
               ];
