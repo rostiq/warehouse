@@ -1,0 +1,105 @@
+import { expect, test } from '@playwright/test';
+import {
+  ITEM_LEVEL_PAGE_SIZE,
+  ItemLevelQuerySchema,
+  ItemLevelResponseSchema,
+  ItemsResponseSchema,
+} from '@warehouse/shared';
+
+const PAGE_SIZE = ITEM_LEVEL_PAGE_SIZE.DEFAULT;
+const ROOT_COUNT = PAGE_SIZE * 2;
+const CHILDREN_PER_ROOT = 9;
+const CREATED_AT = '2026-01-01T00:00:00.000Z';
+const uuid = (value) => `00000000-0000-4000-8000-${String(value).padStart(12, '0')}`;
+const user = {
+  id: uuid(1), email: 'benchmark@warehouse.local', name: 'Benchmark User',
+  role: 'admin', isActive: true, createdAt: CREATED_AT, updatedAt: CREATED_AT,
+};
+const location = {
+  id: uuid(2), code: 'BENCH', name: 'Synthetic warehouse', type: 'warehouse',
+};
+const locationDto = { ...location, parentId: null, createdAt: CREATED_AT, updatedAt: CREATED_AT };
+
+function makeItem(index, parent = null) {
+  return {
+    id: uuid(index + 10), sku: `BENCH-${index}`, name: `Synthetic item ${index}`,
+    unit: 'pcs', quantity: 1, locationId: location.id,
+    parentItemId: parent?.id ?? null, createdById: user.id,
+    createdAt: new Date(Date.parse(CREATED_AT) - index * 1000).toISOString(),
+    updatedAt: CREATED_AT, location,
+    parentItem: parent ? { id: parent.id, sku: parent.sku, name: parent.name } : null,
+  };
+}
+
+function buildInventory() {
+  const roots = Array.from({ length: ROOT_COUNT }, (_, index) => makeItem(index));
+  const childrenByRoot = new Map(roots.map((root, index) => [
+    root.id,
+    Array.from({ length: CHILDREN_PER_ROOT }, (_, child) =>
+      makeItem(ROOT_COUNT + index * CHILDREN_PER_ROOT + child, root)),
+  ]));
+  return { roots, childrenByRoot, all: [...roots, ...[...childrenByRoot.values()].flat()] };
+}
+
+test('large inventory startup bounds requests, payload bytes and rendered item rows', async ({ page }) => {
+  const { roots, childrenByRoot, all } = buildInventory();
+  const fullCatalogBody = JSON.stringify(ItemsResponseSchema.parse({ items: all }));
+  const requests = [];
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { user } }));
+  await page.route('**/api/locations', (route) => route.fulfill({ json: { locations: [locationDto] } }));
+  await page.route('**/api/items**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname !== '/api/items/level') {
+      requests.push({ path: url.pathname, bytes: Buffer.byteLength(fullCatalogBody) });
+      return route.fulfill({ body: fullCatalogBody, contentType: 'application/json' });
+    }
+    const query = ItemLevelQuerySchema.parse(Object.fromEntries(url.searchParams));
+    const level = query.parentItemId ? childrenByRoot.get(query.parentItemId) ?? [] : roots;
+    const after = query.afterId ? level.findIndex((item) => item.id === query.afterId &&
+      item.createdAt === query.afterCreatedAt) : -1;
+    if (query.afterId) expect(after).toBeGreaterThanOrEqual(0);
+    const start = after + 1;
+    const items = level.slice(start, start + query.limit).map((item) =>
+      ({ ...item, hasChildren: childrenByRoot.has(item.id) }));
+    const last = items.at(-1);
+    const nextCursor = last && start + items.length < level.length
+      ? { createdAt: last.createdAt, id: last.id } : null;
+    const body = JSON.stringify(ItemLevelResponseSchema.parse({ items, nextCursor }));
+    requests.push({ path: url.pathname, parent: query.parentItemId ?? null,
+      afterId: query.afterId ?? null, bytes: Buffer.byteLength(body) });
+    return route.fulfill({ body, contentType: 'application/json' });
+  });
+
+  const started = Date.now();
+  await page.goto('/app');
+  const inventory = page.getByRole('table', { name: 'Айтеми та вкладеність' });
+  const itemRows = inventory.getByRole('row').filter({
+    has: page.getByRole('button', { name: 'Рух', exact: true }),
+  });
+  await expect(itemRows).toHaveCount(PAGE_SIZE);
+  await expect(inventory.getByText(roots[PAGE_SIZE].sku, { exact: true })).toHaveCount(0);
+  await expect(inventory.getByText(childrenByRoot.get(roots[0].id)[0].sku, { exact: true })).toHaveCount(0);
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatchObject({ path: '/api/items/level', parent: null, afterId: null });
+  const startupBytes = requests[0].bytes;
+  const fullCatalogBytes = Buffer.byteLength(fullCatalogBody);
+  expect(startupBytes).toBeLessThan(fullCatalogBytes / 10);
+  console.log(JSON.stringify({
+    benchmark: 'synthetic inventory startup', catalogItems: all.length,
+    startupRequests: requests.length, renderedItemRows: await itemRows.count(),
+    uncompressedStartupBytes: startupBytes, uncompressedFullCatalogBaselineBytes: fullCatalogBytes,
+    observedStartupMs: Date.now() - started,
+  }));
+
+  await inventory.getByRole('button', { name: `Розкрити вкладені айтеми: ${roots[0].name}`, exact: true }).click();
+  await expect(itemRows).toHaveCount(PAGE_SIZE + CHILDREN_PER_ROOT);
+  expect(requests).toHaveLength(2);
+  expect(requests[1]).toMatchObject({ path: '/api/items/level', parent: roots[0].id, afterId: null });
+
+  await inventory.getByRole('button', { name: 'Завантажити ще', exact: true }).click();
+  await expect(itemRows).toHaveCount(ROOT_COUNT + CHILDREN_PER_ROOT);
+  await expect(inventory.getByText(roots[0].sku, { exact: true })).toBeVisible();
+  await expect(inventory.getByText(roots.at(-1).sku, { exact: true })).toBeAttached();
+  expect(requests).toHaveLength(3);
+  expect(requests[2]).toMatchObject({ path: '/api/items/level', parent: null, afterId: roots[PAGE_SIZE - 1].id });
+});
