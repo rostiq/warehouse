@@ -29,7 +29,6 @@ type ActiveModal =
 
 interface ItemsPanelProps {
   items: readonly ItemWithRelationsDto[];
-  allItemsForParentPicker: readonly ItemWithRelationsDto[];
   locations: readonly LocationDto[];
   selectedLocation: LocationDto | null;
   search: string;
@@ -43,7 +42,6 @@ interface ItemsPanelProps {
 
 export function ItemsPanel({
   items,
-  allItemsForParentPicker,
   locations,
   selectedLocation,
   search,
@@ -163,7 +161,6 @@ export function ItemsPanel({
           open={modal?.kind === 'item'}
           onClose={closeModal}
           locations={locations}
-          allItemsForParentPicker={allItemsForParentPicker}
           defaultLocationId={selectedLocation?.id ?? null}
         />
       ) : null}
