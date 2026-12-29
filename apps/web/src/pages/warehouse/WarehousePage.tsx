@@ -6,6 +6,7 @@ import { LocationTreePanel } from '@/features/locations';
 import { getErrorMessage } from '@/i18n/errors';
 import { canManageCatalog } from '@/lib/hierarchy';
 import { useItemsQuery, useLocationsQuery } from '@/queries/warehouse-queries';
+import { useDebouncedSearch } from './useDebouncedSearch';
 
 interface WarehousePageProps {
   user: UserDto;
@@ -22,12 +23,14 @@ export function WarehousePage({ user }: WarehousePageProps) {
 
   const trimmedSearch = search.trim();
   const isFiltered = Boolean(trimmedSearch || selectedLocationId);
+  const debouncedSearch = useDebouncedSearch(trimmedSearch);
+  const isSearchReady = trimmedSearch === '' || trimmedSearch === debouncedSearch;
   const filteredItemsQuery = useItemsQuery(
     {
       locationId: selectedLocationId ?? undefined,
       search: trimmedSearch.length > 0 ? trimmedSearch : undefined,
     },
-    isFiltered,
+    isFiltered && isSearchReady,
   );
 
   const locations = locationsQuery.data ?? [];
@@ -55,8 +58,8 @@ export function WarehousePage({ user }: WarehousePageProps) {
         locations={locations}
         selectedLocation={selectedLocation}
         search={search}
-        isLoading={filteredItemsQuery.isPending}
-        isError={filteredItemsQuery.isError}
+        isLoading={!isSearchReady || filteredItemsQuery.isPending}
+        isError={isSearchReady && filteredItemsQuery.isError}
         errorMessage={getErrorMessage(filteredItemsQuery.error, language)}
         canManage={canManage}
         onSearchChange={setSearch}

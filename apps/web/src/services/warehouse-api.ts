@@ -88,6 +88,7 @@ export async function createLocation(
 
 export async function fetchItems(
   filters: ItemsQueryInput = {},
+  signal?: AbortSignal,
 ): Promise<ItemWithRelationsDto[]> {
   const params = new URLSearchParams();
   if (filters.locationId) {
@@ -99,7 +100,7 @@ export async function fetchItems(
 
   const query = params.toString();
   const path = query ? `${API_PATH.ITEMS}?${query}` : API_PATH.ITEMS;
-  const data = await apiRequest(path, ItemsResponseSchema);
+  const data = await apiRequest(path, ItemsResponseSchema, { signal });
   return data.items;
 }
 

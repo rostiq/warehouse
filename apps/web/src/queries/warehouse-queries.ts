@@ -121,7 +121,7 @@ export function useCreateLocationMutation() {
 export function useItemsQuery(filters: ItemsQueryInput, enabled: boolean) {
   return useQuery({
     queryKey: warehouseKeys.items(filters),
-    queryFn: () => fetchItems(filters),
+    queryFn: ({ signal }) => fetchItems(filters, signal),
     enabled,
   });
 }
