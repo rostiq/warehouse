@@ -16,6 +16,7 @@ import { db } from '../prisma/db.js';
 import { isUniqueConstraintViolation, UNIQUE_CONSTRAINT } from '../prisma/unique-constraint.js';
 import { toLocationSummaryDto } from './location-summary.js';
 import { toCreatedAtCursor } from './created-at-cursor.js';
+import { hasParentItemCycle } from './item-parent-chain.js';
 
 type ItemWithRelationsRow = Scalars<Models.public_Item> & {
   location: LocationSummaryDto | null;
@@ -32,8 +33,6 @@ export type CreateItemResult =
         | 'parent_item_not_found'
         | 'cyclic_parent';
     };
-
-const MAX_ITEM_HIERARCHY_DEPTH = 64;
 
 export function toItemWithRelationsDto(
   row: ItemWithRelationsRow,
@@ -62,47 +61,6 @@ export function toItemWithRelationsDto(
         }
       : null,
   };
-}
-
-async function hasParentItemCycle(
-  parentItemId: string,
-  targetItemId?: string,
-): Promise<boolean> {
-  if (targetItemId !== undefined && parentItemId === targetItemId) {
-    return true;
-  }
-
-  const visited = new Set<string>();
-  let cursorId: string | null = parentItemId;
-
-  for (let depth = 0; depth < MAX_ITEM_HIERARCHY_DEPTH; depth += 1) {
-    if (cursorId === null) {
-      return false;
-    }
-
-    if (
-      visited.has(cursorId) ||
-      (targetItemId !== undefined && cursorId === targetItemId)
-    ) {
-      return true;
-    }
-
-    visited.add(cursorId);
-
-    const lookupId: string = cursorId;
-    const ancestor: { id: string; parentItemId: string | null } | null =
-      await db.orm.public.Item.select('id', 'parentItemId')
-        .where({ id: lookupId })
-        .first();
-
-    if (!ancestor) {
-      return false;
-    }
-
-    cursorId = ancestor.parentItemId;
-  }
-
-  return true;
 }
 
 function itemWithRelationsQuery() {
@@ -221,7 +179,7 @@ export async function createItem(
     null;
 
   if (parentItemId !== null) {
-    const parent = await db.orm.public.Item.select('id', 'sku', 'name')
+    const parent = await db.orm.public.Item.select('id', 'sku', 'name', 'parentItemId')
       .where({ id: parentItemId })
       .first();
 
@@ -229,12 +187,14 @@ export async function createItem(
       return { ok: false, reason: 'parent_item_not_found' };
     }
 
-    const cyclic = await hasParentItemCycle(parentItemId);
+    const cyclic = await hasParentItemCycle(parent, async (id) =>
+      db.orm.public.Item.select('id', 'parentItemId').where({ id }).first(),
+    );
     if (cyclic) {
       return { ok: false, reason: 'cyclic_parent' };
     }
 
-    parentItemSummary = parent;
+    parentItemSummary = { id: parent.id, sku: parent.sku, name: parent.name };
   }
 
   try {
