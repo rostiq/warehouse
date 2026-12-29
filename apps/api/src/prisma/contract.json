@@ -930,6 +930,26 @@
                   "name": "Item_parentItemId_idx_58348ae6",
                   "prefix": "Item_parentItemId_idx",
                   "unique": false
+                },
+                {
+                  "columns": [
+                    "parentItemId",
+                    "createdAt",
+                    "id"
+                  ],
+                  "name": "Item_parent_created_id_idx_ea3afba5",
+                  "prefix": "Item_parent_created_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "createdAt",
+                    "id"
+                  ],
+                  "name": "Item_root_created_id_idx_18522f49",
+                  "prefix": "Item_root_created_id_idx",
+                  "unique": false,
+                  "where": "\"parentItemId\" IS NULL"
                 }
               ],
               "primaryKey": {
@@ -1350,7 +1370,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "f78df5a1e768fc16aa8b98b16421236b1b598958ac483cf2d65a37f099941cb5"
+    "storageHash": "f235d7ece4599a04850510550d57d34ef249f5343258f50267729207da9dd893"
   },
   "execution": {
     "executionHash": "9382dc05a98931c4ab6e4fffe719776d64ea6152e79f491f9488f331b1c47f55",
