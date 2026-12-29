@@ -68,6 +68,19 @@ export function registerStageDemo(app, env, { findAdmin, signSessionToken, getSe
   });
 }
 
+export function stageResponseHeaders(env) {
+  const commit = env.RENDER_GIT_COMMIT;
+  const revision = typeof commit === 'string' && commit.length === 40 && /^[a-f0-9]{40}$/.test(commit) ? commit : null;
+  return (req, res, next) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    if (req.path === '/api/ready') {
+      res.setHeader('Cache-Control', 'no-store');
+      if (revision) res.setHeader('X-Reservoir-Revision', revision);
+    }
+    next();
+  };
+}
+
 function npm(args, env) {
   const result = spawnSync('npm', args, { cwd: root, env, stdio: 'inherit' });
   if (result.status !== 0) throw new Error('Stage build or migration failed');
@@ -95,10 +108,7 @@ async function start(env) {
   const app = express();
   app.disable('x-powered-by');
   app.use(securityHeaders);
-  app.use((_req, res, next) => {
-    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-    next();
-  });
+  app.use(stageResponseHeaders(env));
   registerStageDemo(app, env, {
     findAdmin: () => db.orm.public.User.select('id', 'email', 'role', 'isActive').where({ email: STAGE_ADMIN_EMAIL }).first(),
     signSessionToken, getSessionCookieOptions, cookieName: SESSION_COOKIE_NAME,

@@ -18,7 +18,7 @@ Stage serves the SPA and API from one process; API routing, authorization and da
 
 ## Verify
 
-After deploy, verify the dashboard, `/api/health`, `/api/ready`, login with the Stage admin and create a disposable warehouse transaction. Check that production remains reachable. Stage data is persistent across deploys, but is for testing only.
+After deploy, verify the dashboard or compare the public `X-Reservoir-Revision` header on the non-cacheable `/api/ready` response to the expected Git commit on `main`. Render supplies the commit SHA through [`RENDER_GIT_COMMIT`](https://render.com/docs/environment-variables). The JSON readiness body is unchanged; require HTTP 200 and `{"ok":true}` as well as the exact header to confirm the deployed revision. No provider credentials are needed for this check. If the header is absent or does not match, verify the dashboard before declaring the deployment complete. Check `/api/health`, login with the Stage admin and create a disposable warehouse transaction. Check that production remains reachable. Stage data is persistent across deploys, but is for testing only.
 
 ## Shared demo
 

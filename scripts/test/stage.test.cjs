@@ -91,3 +91,30 @@ test('stage demo registers only with isolated configuration and issues a limited
   }
   assert.equal(signed.length, 2);
 });
+
+test('stage readiness publishes only the validated public Render commit SHA', async () => {
+  const { stageResponseHeaders } = await import('../../apps/api/stage.mjs');
+  const commit = 'a'.repeat(40);
+  const headersFor = (path, renderCommit) => {
+    const headers = {};
+    let nextCalls = 0;
+    stageResponseHeaders({ ...env, RENDER_GIT_COMMIT: renderCommit })(
+      { path }, { setHeader: (key, value) => { headers[key] = value; } },
+      () => { nextCalls += 1; },
+    );
+    assert.equal(nextCalls, 1);
+    return headers;
+  };
+  assert.deepEqual(headersFor('/api/ready', commit), {
+    'X-Robots-Tag': 'noindex, nofollow',
+    'Cache-Control': 'no-store',
+    'X-Reservoir-Revision': commit,
+  });
+  assert.deepEqual(headersFor('/app', commit), { 'X-Robots-Tag': 'noindex, nofollow' });
+  for (const invalid of [undefined, '', 'short', 'secret-that-must-not-be-exposed', 'b'.repeat(40) + '\n']) {
+    assert.deepEqual(headersFor('/api/ready', invalid), {
+      'X-Robots-Tag': 'noindex, nofollow',
+      'Cache-Control': 'no-store',
+    });
+  }
+});
