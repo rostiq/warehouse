@@ -64,6 +64,7 @@ model Item {
   @@index([parentItemId])
   @@index([parentItemId, createdAt, id], name: "Item_parent_created_id_idx")
   @@index([createdAt, id], where: sql`"parentItemId" IS NULL`, name: "Item_root_created_id_idx")
+  @@index([createdAt, id], name: "Item_created_id_idx")
   @@index([createdById])
 }
 
