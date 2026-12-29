@@ -9,7 +9,7 @@ import express, {
 import { createOpenApiDocument } from './lib/openapi.js';
 import { OPENAPI_PATH, SWAGGER_UI_PATH } from './lib/swagger-ui-config.js';
 import { createSwaggerUiRouter } from './lib/swagger-ui.js';
-import { DEFAULT_WEB_ORIGIN } from './lib/security.constants.js';
+import { API_JSON_BODY_LIMIT_BYTES, DEFAULT_WEB_ORIGIN } from './lib/security.constants.js';
 import { createCsrfGuard, privateApiHeaders, securityHeaders } from './middleware/security.js';
 import { requestLog } from './middleware/request-log.js';
 import { db } from './prisma/db.js';
@@ -35,7 +35,7 @@ export function createApp(additionalOrigins: readonly string[] = []): Express {
   );
 
   const mutationGuard = createCsrfGuard(new Set([corsOrigin, ...additionalOrigins]));
-  app.use(express.json());
+  const parseJson = express.json({ limit: API_JSON_BODY_LIMIT_BYTES });
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.status(200).json({ ok: true });
@@ -55,11 +55,11 @@ export function createApp(additionalOrigins: readonly string[] = []): Express {
   });
 
   app.use(SWAGGER_UI_PATH, createSwaggerUiRouter());
-  app.use('/api/auth', privateApiHeaders, mutationGuard, createAuthRouter());
-  app.use('/api/users', privateApiHeaders, mutationGuard, usersRouter);
-  app.use('/api/locations', privateApiHeaders, mutationGuard, locationsRouter);
-  app.use('/api/items', privateApiHeaders, mutationGuard, itemsRouter);
-  app.use('/api/stock-moves', privateApiHeaders, mutationGuard, stockMovesRouter);
+  app.use('/api/auth', privateApiHeaders, mutationGuard, parseJson, createAuthRouter());
+  app.use('/api/users', privateApiHeaders, mutationGuard, parseJson, usersRouter);
+  app.use('/api/locations', privateApiHeaders, mutationGuard, parseJson, locationsRouter);
+  app.use('/api/items', privateApiHeaders, mutationGuard, parseJson, itemsRouter);
+  app.use('/api/stock-moves', privateApiHeaders, mutationGuard, parseJson, stockMovesRouter);
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json(createApiErrorResponse(API_ERROR_CODE.NOT_FOUND));
@@ -67,6 +67,10 @@ export function createApp(additionalOrigins: readonly string[] = []): Express {
 
   app.use(
     (err: unknown, _req: Request, res: Response, _next: NextFunction): void => {
+      if (err instanceof Error && 'type' in err && err.type === 'entity.too.large') {
+        res.status(413).json(createApiErrorResponse(API_ERROR_CODE.REQUEST_TOO_LARGE));
+        return;
+      }
       if (err instanceof SyntaxError && 'body' in err) {
         res.status(400).json(createApiErrorResponse(API_ERROR_CODE.INVALID_JSON));
         return;

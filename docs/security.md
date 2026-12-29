@@ -46,7 +46,7 @@ Authenticated API routes, login and logout reject unsafe browser requests from
 untrusted origins or non-same-origin Fetch Metadata. If browser metadata is
 absent, direct API clients must send `Content-Type: application/json`, including
 bodyless logout. Stage permits its two existing origins; the Stage-only demo
-route retains its stricter origin check. Browser clients use the same-origin
+route retains its stricter origin check. The private route cache and origin guard run before parsing JSON bodies. JSON is limited to 100 KiB (the previous Express default); oversized bodies receive coded HTTP 413, malformed JSON 400, both no-store. Foreign-origin mutations are rejected before parsing their JSON body. Browser clients use the same-origin
 web proxy. Do not configure untrusted values in `CORS_ORIGIN`.
 
 API and deployed web responses set nosniff, frame denial, no-referrer and
