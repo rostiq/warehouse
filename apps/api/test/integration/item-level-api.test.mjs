@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { test } from 'node:test';
+import pg from 'pg';
+import { ItemLevelResponseSchema, ItemsResponseSchema } from '@warehouse/shared';
+
+const databaseUrl = process.env.WAREHOUSE_TEST_DATABASE_URL;
+assert.ok(databaseUrl, 'Set WAREHOUSE_TEST_DATABASE_URL to a disposable local PostgreSQL database');
+const database = new URL(databaseUrl);
+assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(database.hostname));
+assert.equal(database.pathname, '/warehouse_test');
+process.env.DATABASE_URL = databaseUrl;
+process.env.SESSION_SECRET = 'integration-test-only-secret';
+
+const { createApp } = await import('../../src/app.ts');
+const { db } = await import('../../src/prisma/db.ts');
+
+test('item level pages contain only siblings, preserve boundaries and retain legacy search', async (t) => {
+  const server = createApp().listen(0, '127.0.0.1');
+  t.after(async () => {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await db.close();
+  });
+  await once(server, 'listening');
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const base = 'http://127.0.0.1:' + address.port + '/api';
+  let cookie = '';
+
+  async function request(path, method = 'GET', body) {
+    const response = await fetch(base + path, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return { response, json: await response.json() };
+  }
+
+  assert.equal((await request('/items/level')).response.status, 401);
+  const login = await request('/auth/login', 'POST', { email: 'admin@warehouse.local', password: 'Admin12345!' });
+  assert.equal(login.response.status, 200);
+  cookie = login.response.headers.get('set-cookie').split(';')[0];
+  const suffix = randomUUID();
+  const setup = await request('/locations', 'POST', {
+    code: 'page-' + suffix, name: 'Pagination fixture', type: 'warehouse',
+  });
+  assert.equal(setup.response.status, 201);
+  const locationId = setup.json.location.id;
+
+  async function create(label, parentItemId) {
+    const result = await request('/items', 'POST', {
+      sku: label + '-' + suffix, name: label, unit: 'pcs', quantity: 1, locationId, parentItemId,
+    });
+    assert.equal(result.response.status, 201);
+    return result.json.item;
+  }
+  const root = await create('root');
+  const children = [];
+  for (const label of ['A', 'B', 'C']) children.push(await create(label, root.id));
+  const grandchild = await create('grandchild', children[0].id);
+  const otherRoot = await create('other-root');
+  const otherChild = await create('other-child', otherRoot.id);
+
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    await client.query('UPDATE "Item" SET "createdAt" = $1 WHERE "id" = ANY($2::uuid[])',
+      ['2026-01-01T00:00:00.000Z', children.map(({ id }) => id)]);
+  } finally {
+    await client.end();
+  }
+
+  const expectedIds = children.map(({ id }) => id).sort().reverse();
+  async function level(params) {
+    const response = await request('/items/level?' + new URLSearchParams(params));
+    assert.equal(response.response.status, 200);
+    return ItemLevelResponseSchema.parse(response.json);
+  }
+
+  const roots = await level({ limit: '1' });
+  assert.ok(roots.items.length > 0);
+  assert.ok(roots.items.every(({ parentItemId }) => parentItemId === null));
+  const first = await level({ parentItemId: root.id, limit: '2' });
+  assert.deepEqual(first.items.map(({ id }) => id), expectedIds.slice(0, 2));
+  assert.ok(first.nextCursor);
+  const second = await level({
+    parentItemId: root.id, limit: '2', afterCreatedAt: first.nextCursor.createdAt, afterId: first.nextCursor.id,
+  });
+  assert.deepEqual(second.items.map(({ id }) => id), expectedIds.slice(2));
+  assert.equal(second.nextCursor, null);
+  const allChildren = [...first.items, ...second.items];
+  assert.ok(allChildren.every(({ parentItemId, parentItem }) => parentItemId === root.id && parentItem.id === root.id));
+  assert.equal(allChildren.find(({ id }) => id === children[0].id).hasChildren, true);
+  assert.ok(allChildren.filter(({ id }) => id !== children[0].id).every(({ hasChildren }) => !hasChildren));
+  assert.ok(!allChildren.some(({ id }) => id === grandchild.id || id === otherChild.id));
+
+  const grandchildren = await level({ parentItemId: children[0].id });
+  assert.deepEqual(grandchildren.items.map(({ id }) => id), [grandchild.id]);
+  assert.equal(grandchildren.items[0].hasChildren, false);
+  assert.deepEqual(await level({ parentItemId: grandchild.id }), { items: [], nextCursor: null });
+
+  for (const query of ['limit=0', 'limit=101', 'afterId=' + root.id, 'parentItemId=invalid', 'search=A']) {
+    assert.equal((await request('/items/level?' + query)).response.status, 400);
+  }
+  const legacy = await request('/items?' + new URLSearchParams({ locationId, search: suffix }));
+  assert.equal(legacy.response.status, 200);
+  const items = ItemsResponseSchema.parse(legacy.json).items;
+  assert.deepEqual(new Set(items.map(({ id }) => id)),
+    new Set([root, ...children, grandchild, otherRoot, otherChild].map(({ id }) => id)));
+});

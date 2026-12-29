@@ -12,6 +12,8 @@ import {
   LocationsResponseSchema,
   ItemResponseSchema,
   ItemsResponseSchema,
+  ItemLevelResponseSchema,
+  ITEM_LEVEL_PAGE_SIZE,
   StockMoveResponseSchema,
   StockMovesResponseSchema,
   OkResponseSchema,
@@ -55,6 +57,13 @@ const queryParameters = [
   { name: 'search', in: 'query', schema: { type: 'string', minLength: 1, maxLength: 120 } },
 ];
 
+const itemLevelParameters = [
+  { name: 'parentItemId', in: 'query', description: 'Omit to list roots; set to an item ID to list its direct children.', schema: { type: 'string', format: 'uuid' } },
+  { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: ITEM_LEVEL_PAGE_SIZE.MAX, default: ITEM_LEVEL_PAGE_SIZE.DEFAULT } },
+  { name: 'afterCreatedAt', in: 'query', description: 'Pair with afterId from nextCursor.', schema: { type: 'string', format: 'date-time' } },
+  { name: 'afterId', in: 'query', description: 'Pair with afterCreatedAt from nextCursor.', schema: { type: 'string', format: 'uuid' } },
+];
+
 export function createOpenApiDocument() {
   return {
     openapi: '3.1.0',
@@ -91,6 +100,14 @@ export function createOpenApiDocument() {
         get: { summary: 'List inventory', parameters: queryParameters, responses: { 200: jsonResponse('Items', 'ItemsResponse'), ...errors(400, 401, 500) } },
         post: { summary: 'Create item (admin or manager)', requestBody: requestBody('CreateItem'), responses: { 201: jsonResponse('Created', 'ItemResponse'), ...errors(400, 401, 403, 404, 409, 500) } },
       },
+      '/items/level': {
+        get: {
+          summary: 'Page one inventory hierarchy level',
+          description: 'Returns roots or direct children, newest first with ID as a tie-breaker. Pass both nextCursor fields to continue the same level. Search and location filters remain on /items.',
+          parameters: itemLevelParameters,
+          responses: { 200: jsonResponse('Item level', 'ItemLevelResponse'), ...errors(400, 401, 500) },
+        },
+      },
       '/stock-moves': {
         get: { summary: 'List stock movement history', responses: { 200: jsonResponse('History', 'StockMovesResponse'), ...errors(401, 500) } },
         post: {
@@ -115,6 +132,7 @@ export function createOpenApiDocument() {
         LocationsResponse: schema(LocationsResponseSchema),
         ItemResponse: schema(ItemResponseSchema),
         ItemsResponse: schema(ItemsResponseSchema),
+        ItemLevelResponse: schema(ItemLevelResponseSchema),
         StockMoveResponse: schema(StockMoveResponseSchema),
         StockMovesResponse: schema(StockMovesResponseSchema),
         Ok: schema(OkResponseSchema),
