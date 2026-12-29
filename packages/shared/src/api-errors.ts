@@ -3,6 +3,7 @@ import { z } from './schema-runtime.js';
 export const API_ERROR_CODE = {
   VALIDATION_FAILED: 'VALIDATION_FAILED',
   INVALID_JSON: 'INVALID_JSON',
+  REQUEST_TOO_LARGE: 'REQUEST_TOO_LARGE',
   DATABASE_UNAVAILABLE: 'DATABASE_UNAVAILABLE',
   NOT_FOUND: 'NOT_FOUND',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
@@ -39,6 +40,7 @@ export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>;
 export const API_ERROR_MESSAGE = {
   [API_ERROR_CODE.VALIDATION_FAILED]: "Validation failed",
   [API_ERROR_CODE.INVALID_JSON]: "Invalid JSON payload",
+  [API_ERROR_CODE.REQUEST_TOO_LARGE]: "Request payload is too large",
   [API_ERROR_CODE.DATABASE_UNAVAILABLE]: "Database unavailable",
   [API_ERROR_CODE.NOT_FOUND]: "Not found",
   [API_ERROR_CODE.INTERNAL_ERROR]: "Internal server error",

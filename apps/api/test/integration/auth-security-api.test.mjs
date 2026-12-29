@@ -17,7 +17,7 @@ process.env.CORS_ORIGIN = origin;
 const { createApp } = await import('../../src/app.ts');
 const { db } = await import('../../src/prisma/db.ts');
 const { signSessionToken, SESSION_COOKIE_NAME } = await import('../../src/lib/crypto.ts');
-const { LOGIN_LIMIT } = await import('../../src/lib/security.constants.ts');
+const { API_JSON_BODY_LIMIT_BYTES, LOGIN_LIMIT } = await import('../../src/lib/security.constants.ts');
 
 test('auth throttling, CSRF and live account roles are enforced at the HTTP boundary', async (t) => {
   const server = createApp().listen(0, '127.0.0.1');
@@ -36,10 +36,16 @@ test('auth throttling, CSRF and live account roles are enforced at the HTTP boun
   }
   async function error(response, status, code) {
     assert.equal(response.status, status);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
     assert.equal(ApiErrorResponseSchema.parse(await response.json()).code, code);
   }
 
   const credentials = { email: 'admin@warehouse.local', password: 'Admin12345!' };
+  const oversized = { ...credentials, padding: 'x'.repeat(API_JSON_BODY_LIMIT_BYTES) };
+  await error(await request('/auth/login', 'POST', oversized), 413, API_ERROR_CODE.REQUEST_TOO_LARGE);
+  await error(await request('/auth/login', 'POST', oversized, undefined, { Origin: 'https://foreign.example.test' }), 403, API_ERROR_CODE.CSRF_REJECTED);
+  const malformed = await fetch(base + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{' });
+  await error(malformed, 400, API_ERROR_CODE.INVALID_JSON);
   await error(await request('/auth/login', 'POST', credentials, undefined, { Origin: 'https://foreign.example.test' }), 403, API_ERROR_CODE.CSRF_REJECTED);
   const login = await request('/auth/login', 'POST', credentials, undefined, { Origin: origin, 'Sec-Fetch-Site': 'same-origin' });
   assert.equal(login.status, 200);
@@ -47,6 +53,7 @@ test('auth throttling, CSRF and live account roles are enforced at the HTTP boun
   assert.equal(login.headers.get('x-powered-by'), null);
   const adminCookie = login.headers.get('set-cookie').split(';')[0];
   assert.equal((await request('/auth/me', 'GET', undefined, adminCookie)).status, 200);
+  await error(await request('/items', 'POST', oversized, adminCookie), 413, API_ERROR_CODE.REQUEST_TOO_LARGE);
   await error(await request('/auth/logout', 'POST', undefined, adminCookie, { Origin: 'https://foreign.example.test' }), 403, API_ERROR_CODE.CSRF_REJECTED);
   await error(await request('/locations', 'POST', {}, adminCookie, { 'Sec-Fetch-Site': 'cross-site' }), 403, API_ERROR_CODE.CSRF_REJECTED);
   assert.equal((await request('/auth/me', 'GET', undefined, adminCookie)).status, 200);

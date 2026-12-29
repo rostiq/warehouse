@@ -73,3 +73,12 @@ test('stock history pages are protected and preserve the existing list endpoint'
   assert.ok(document.components.schemas.StockMovesPageResponse.properties.nextCursor);
   assert.ok(document.paths['/stock-moves'].get.responses['200']);
 });
+
+
+test('body-bearing private operations document bounded JSON requests', () => {
+  const document = createOpenApiDocument();
+  for (const path of ['/auth/login', '/auth/logout', '/users', '/locations', '/items', '/stock-moves']) {
+    assert.equal(document.paths[path].post.responses['413'].content['application/json'].schema.$ref, '#/components/schemas/Error');
+  }
+  assert.ok(document.components.schemas.Error.anyOf.some((branch) => branch.properties.code.enum?.includes('REQUEST_TOO_LARGE')));
+});

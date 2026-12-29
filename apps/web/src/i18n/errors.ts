@@ -9,6 +9,7 @@ import { useLanguage } from './useLanguage';
 const ukrainianApiErrors = {
   [API_ERROR_CODE.VALIDATION_FAILED]: "Перевірте введені дані",
   [API_ERROR_CODE.INVALID_JSON]: "Некоректний JSON",
+  [API_ERROR_CODE.REQUEST_TOO_LARGE]: "Розмір запиту перевищує дозволений",
   [API_ERROR_CODE.DATABASE_UNAVAILABLE]: "База даних недоступна",
   [API_ERROR_CODE.NOT_FOUND]: "Ресурс не знайдено",
   [API_ERROR_CODE.INTERNAL_ERROR]: "Внутрішня помилка сервера",
