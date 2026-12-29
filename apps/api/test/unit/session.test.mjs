@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID, scryptSync } from 'node:crypto';
-import { assertSessionConfiguration, getSessionCookieOptions, signSessionToken, verifySessionToken, hashPassword, verifyPassword } from '../../src/lib/crypto.ts';
+import { assertSessionConfiguration, getSessionCookieOptions, signSessionToken, verifySessionToken, hashPassword, verifyPassword, readSessionCookie, SESSION_COOKIE_NAME } from '../../src/lib/crypto.ts';
 
 test('session tokens reject tampering and expired sessions', () => {
   const id = randomUUID();
@@ -64,4 +64,41 @@ test('production session configuration fails closed before serving requests', ()
       else process.env[key]=value;
     }
   }
+});
+
+test('session cookie extraction accepts only one unambiguous raw credential', () => {
+  const first = signSessionToken(randomUUID(), 'staff');
+  const second = signSessionToken(randomUUID(), 'admin');
+  const cookie = token => SESSION_COOKIE_NAME + '=' + token;
+  assert.deepEqual(readSessionCookie(undefined), { kind: 'missing' });
+  assert.deepEqual(readSessionCookie('theme=dark; locale=uk'), { kind: 'missing' });
+  assert.deepEqual(readSessionCookie('theme=dark; ' + cookie(first) + '; locale=uk'), { kind: 'present', token: first });
+  assert.deepEqual(readSessionCookie(cookie(second)), { kind: 'present', token: second });
+  assert.deepEqual(readSessionCookie('theme=dark; \t' + cookie(first) + ' \t'), { kind: 'present', token: first });
+  for (const header of [
+    cookie(first) + '; ' + cookie(second),
+    cookie(second) + '; ' + cookie(first),
+    cookie(first) + '; ' + cookie(first),
+    cookie(first) + '; ' + SESSION_COOKIE_NAME,
+    SESSION_COOKIE_NAME + '; ' + cookie(second),
+    cookie(first) + ', ' + cookie(second),
+    cookie(''),
+    cookie('"' + first + '"'),
+    cookie(first.replace('.', '%2E')),
+    cookie(first + '\n'),
+    cookie('\u00a0' + first),
+    cookie('malformed'),
+    cookie('x'.repeat(1025) + '.x'),
+    'theme=' + 'x'.repeat(16 * 1024) + '; ' + cookie(first),
+  ]) {
+    assert.deepEqual(readSessionCookie(header), { kind: 'invalid' });
+  }
+});
+
+test('session verifier rejects oversized and noncanonical token shapes', () => {
+  const token = signSessionToken(randomUUID(), 'staff');
+  assert.equal(verifySessionToken(token + '\n'), null);
+  assert.equal(verifySessionToken(token.replace('.', '%2E')), null);
+  assert.equal(verifySessionToken(signSessionToken('x'.repeat(2000), 'staff')), null);
+  assert.ok(verifySessionToken(token));
 });
