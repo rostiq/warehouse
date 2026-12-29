@@ -79,3 +79,18 @@ test('typed validation errors preserve field-level feedback', async ({ page }) =
   await page.getByRole('button', { name: 'Увійти в систему' }).click();
   await expect(page.getByRole('alert')).toHaveText('Введіть коректну електронну адресу');
 });
+
+test('rate-limited login displays a localized actionable error', async ({ page }) => {
+  await page.route('**/api/auth/me', (route) => route.fulfill({ status: 401, json: { error: 'Authentication required' } }));
+  await page.route('**/api/auth/login', (route) => route.fulfill({
+    status: 429,
+    headers: { 'Retry-After': '60' },
+    json: { code: 'LOGIN_RATE_LIMITED', error: 'Too many login attempts. Try again later' },
+  }));
+  await page.goto('/login');
+  await page.locator('#login-email').fill('fixture@example.com');
+  await page.locator('#login-password').fill('test-password');
+  await page.getByRole('button', { name: 'Увійти в систему' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Забагато спроб входу. Спробуйте пізніше');
+  await expect(page).toHaveURL(/\/login$/);
+});

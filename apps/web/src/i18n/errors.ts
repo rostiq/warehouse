@@ -18,6 +18,8 @@ const ukrainianApiErrors = {
   [API_ERROR_CODE.INSUFFICIENT_PERMISSIONS]: "Недостатньо прав",
   [API_ERROR_CODE.ACCOUNT_DEACTIVATED]: "Обліковий запис деактивовано",
   [API_ERROR_CODE.INVALID_CREDENTIALS]: "Неправильна електронна адреса або пароль",
+  [API_ERROR_CODE.LOGIN_RATE_LIMITED]: "Забагато спроб входу. Спробуйте пізніше",
+  [API_ERROR_CODE.CSRF_REJECTED]: "Джерело запиту не дозволено",
   [API_ERROR_CODE.SKU_TAKEN]: "Айтем із таким SKU уже існує",
   [API_ERROR_CODE.LOCATION_NOT_FOUND]: "Локацію не знайдено",
   [API_ERROR_CODE.PARENT_ITEM_NOT_FOUND]: "Батьківський айтем не знайдено",

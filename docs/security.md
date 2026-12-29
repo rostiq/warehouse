@@ -28,3 +28,32 @@ for builds or migrations still have this dependency in their toolchain.
 Do not process untrusted archives through that toolchain.
 
 No live penetration testing or secret rotation was performed by this change.
+
+## Authentication and request protections
+
+The login endpoint has fixed-window limits of 10 attempts per normalized email
+per 15 minutes and 120 requests per minute across the API process. Requests
+reserve capacity before authentication; successful authentication resets the
+account counter. Rejected attempts return HTTP 429 with `Retry-After` and a
+typed error. These limits are intentionally process-local and reset on restart.
+They are not a distributed rate limiter; the global quota can also temporarily
+affect legitimate users under sustained abuse, and repeated failed attempts can
+temporarily lock an account. For multiple replicas use a shared rate-limit
+store or a verified edge policy. The server does not trust forwarding headers
+for client identity.
+
+Authenticated API routes, login and logout reject unsafe browser requests from
+untrusted origins or non-same-origin Fetch Metadata. If browser metadata is
+absent, direct API clients must send `Content-Type: application/json`, including
+bodyless logout. Stage permits its two existing origins; the Stage-only demo
+route retains its stricter origin check. Browser clients use the same-origin
+web proxy. Do not configure untrusted values in `CORS_ORIGIN`.
+
+API and deployed web responses set nosniff, frame denial, no-referrer and
+restricted permissions headers. Auth and inventory responses are marked
+`Cache-Control: no-store`. Swagger retains its dedicated CSP. A broader
+frontend CSP and distributed rate limiting are separate hardening tasks.
+
+Sessions remain signed stateless cookies; logout clears the browser cookie
+but does not revoke an already copied token before its expiry. Account status
+and role are checked against the database on protected requests.

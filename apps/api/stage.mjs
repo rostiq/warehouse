@@ -90,9 +90,11 @@ async function start(env) {
   }
   const { createApp } = await import('./dist/app.js');
   const { default: express } = await import('express');
-  const api = createApp();
+  const { securityHeaders } = await import('./dist/middleware/security.js');
+  const api = createApp([...STAGE_ORIGINS]);
   const app = express();
   app.disable('x-powered-by');
+  app.use(securityHeaders);
   app.use((_req, res, next) => {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     next();

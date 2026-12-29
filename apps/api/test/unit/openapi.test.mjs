@@ -23,3 +23,9 @@ test('OpenAPI documents coded domain and structured validation errors', () => {
   assert.ok(errors.some((branch) => branch.properties.code.const === 'VALIDATION_FAILED' && branch.properties.error.properties.fieldErrors));
   assert.equal(document.paths['/items'].post.responses['409'].content['application/json'].schema.$ref, '#/components/schemas/Error');
 });
+
+test('login documents throttling and mutation origin rejection', () => {
+  const document = createOpenApiDocument();
+  assert.ok(document.paths['/auth/login'].post.responses['429'].headers['Retry-After']);
+  assert.ok(document.paths['/auth/logout'].post.responses['403']);
+});

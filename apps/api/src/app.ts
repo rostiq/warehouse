@@ -9,20 +9,24 @@ import express, {
 import { createOpenApiDocument } from './lib/openapi.js';
 import { OPENAPI_PATH, SWAGGER_UI_PATH } from './lib/swagger-ui-config.js';
 import { createSwaggerUiRouter } from './lib/swagger-ui.js';
+import { DEFAULT_WEB_ORIGIN } from './lib/security.constants.js';
+import { createCsrfGuard, privateApiHeaders, securityHeaders } from './middleware/security.js';
 import { requestLog } from './middleware/request-log.js';
 import { db } from './prisma/db.js';
-import { authRouter } from './routes/auth.routes.js';
+import { createAuthRouter } from './routes/auth.routes.js';
 import { itemsRouter } from './routes/items.routes.js';
 import { locationsRouter } from './routes/locations.routes.js';
 import { stockMovesRouter } from './routes/stock-moves.routes.js';
 import { usersRouter } from './routes/users.routes.js';
 
-export function createApp(): Express {
+export function createApp(additionalOrigins: readonly string[] = []): Express {
   const app = express();
   const openApi = createOpenApiDocument();
+  app.disable('x-powered-by');
   app.use(requestLog);
+  app.use(securityHeaders);
 
-  const corsOrigin = process.env.CORS_ORIGIN ?? 'http://localhost:5173';
+  const corsOrigin = process.env.CORS_ORIGIN ?? DEFAULT_WEB_ORIGIN;
   app.use(
     cors({
       origin: corsOrigin,
@@ -30,6 +34,7 @@ export function createApp(): Express {
     }),
   );
 
+  const mutationGuard = createCsrfGuard(new Set([corsOrigin, ...additionalOrigins]));
   app.use(express.json());
 
   app.get('/api/health', (_req: Request, res: Response) => {
@@ -50,11 +55,11 @@ export function createApp(): Express {
   });
 
   app.use(SWAGGER_UI_PATH, createSwaggerUiRouter());
-  app.use('/api/auth', authRouter);
-  app.use('/api/users', usersRouter);
-  app.use('/api/locations', locationsRouter);
-  app.use('/api/items', itemsRouter);
-  app.use('/api/stock-moves', stockMovesRouter);
+  app.use('/api/auth', privateApiHeaders, mutationGuard, createAuthRouter());
+  app.use('/api/users', privateApiHeaders, mutationGuard, usersRouter);
+  app.use('/api/locations', privateApiHeaders, mutationGuard, locationsRouter);
+  app.use('/api/items', privateApiHeaders, mutationGuard, itemsRouter);
+  app.use('/api/stock-moves', privateApiHeaders, mutationGuard, stockMovesRouter);
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json(createApiErrorResponse(API_ERROR_CODE.NOT_FOUND));
