@@ -65,7 +65,7 @@ test('item level pages contain only siblings, preserve boundaries and retain leg
   const client = new pg.Client({ connectionString: databaseUrl });
   await client.connect();
   try {
-    await client.query('UPDATE "Item" SET "createdAt" = $1 WHERE "id" = ANY($2::uuid[])',
+    await client.query('UPDATE "Item" SET "createdAt" = $1 WHERE "id"::text = ANY($2::text[])',
       ['2026-01-01T00:00:00.000Z', children.map(({ id }) => id)]);
   } finally {
     await client.end();
