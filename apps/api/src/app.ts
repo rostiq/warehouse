@@ -7,6 +7,8 @@ import express, {
   type Response,
 } from 'express';
 import { createOpenApiDocument } from './lib/openapi.js';
+import { OPENAPI_PATH, SWAGGER_UI_PATH } from './lib/swagger-ui-config.js';
+import { createSwaggerUiRouter } from './lib/swagger-ui.js';
 import { requestLog } from './middleware/request-log.js';
 import { db } from './prisma/db.js';
 import { authRouter } from './routes/auth.routes.js';
@@ -43,10 +45,11 @@ export function createApp(): Express {
     }
   });
 
-  app.get('/api/openapi.json', (_req: Request, res: Response) => {
+  app.get(OPENAPI_PATH, (_req: Request, res: Response) => {
     res.status(200).json(openApi);
   });
 
+  app.use(SWAGGER_UI_PATH, createSwaggerUiRouter());
   app.use('/api/auth', authRouter);
   app.use('/api/users', usersRouter);
   app.use('/api/locations', locationsRouter);
