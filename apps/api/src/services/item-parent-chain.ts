@@ -19,7 +19,7 @@ export async function hasParentItemCycle(
     if (visited.has(cursorId)) return true;
     visited.add(cursorId);
 
-    const ancestor = depth === 0 ? parent : await findAncestor(cursorId);
+    const ancestor: ParentChainRow | null = depth === 0 ? parent : await findAncestor(cursorId);
     if (!ancestor) return false;
     cursorId = ancestor.parentItemId;
   }
