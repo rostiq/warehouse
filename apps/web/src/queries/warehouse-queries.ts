@@ -23,7 +23,7 @@ import {
   loginDemo,
   fetchItems,
   fetchItemLevel,
-  fetchItemParentOptions,
+  fetchItemParentOptionsPage,
   fetchLocations,
   fetchStockMoves,
   loginUser,
@@ -41,7 +41,7 @@ export const warehouseKeys = {
   itemsRoot: () => [...warehouseKeys.all, 'items'] as const,
   items: (filters: ItemsQueryInput) =>
     [...warehouseKeys.itemsRoot(), filters] as const,
-  itemParentOptions: () => [...warehouseKeys.itemsRoot(), 'parent-options'] as const,
+  itemParentOptions: (search: string) => [...warehouseKeys.itemsRoot(), 'parent-options', search] as const,
   itemLevel: (parentItemId?: string) =>
     [...warehouseKeys.itemsRoot(), 'level', parentItemId ?? null] as const,
   stockMoves: () => [...warehouseKeys.all, 'stock-moves'] as const,
@@ -128,10 +128,12 @@ export function useItemsQuery(filters: ItemsQueryInput, enabled: boolean) {
   });
 }
 
-export function useItemParentOptionsQuery(enabled: boolean) {
-  return useQuery({
-    queryKey: warehouseKeys.itemParentOptions(),
-    queryFn: ({ signal }) => fetchItemParentOptions(signal),
+export function useItemParentOptionsPageQuery(search: string, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: warehouseKeys.itemParentOptions(search),
+    queryFn: ({ pageParam, signal }) => fetchItemParentOptionsPage(search, pageParam, signal),
+    initialPageParam: null as ItemLevelCursor | null,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled,
   });
 }

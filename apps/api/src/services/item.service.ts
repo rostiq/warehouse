@@ -6,6 +6,8 @@ import type {
   ItemLevelResponse,
   LocationSummaryDto,
   ItemParentSummaryDto,
+  ItemParentOptionsPageQueryInput,
+  ItemParentOptionsPageResponse,
 } from '@warehouse/shared';
 import type { Scalars } from '@prisma/orm-postgres/family-contract/types';
 import { and, or } from '@prisma/orm-postgres/orm-client';
@@ -143,6 +145,28 @@ export async function listItemParentOptions(): Promise<ItemParentSummaryDto[]> {
   return db.orm.public.Item.select('id', 'sku', 'name')
     .orderBy([(item) => item.createdAt.desc(), (item) => item.id.desc()])
     .all();
+}
+
+export async function listItemParentOptionsPage({
+  search, limit, afterCreatedAt, afterId,
+}: ItemParentOptionsPageQueryInput): Promise<ItemParentOptionsPageResponse> {
+  const query = db.orm.public.Item.select('id', 'sku', 'name', 'createdAt')
+    .orderBy([(item) => item.createdAt.desc(), (item) => item.id.desc()]);
+  const searchPattern = search !== undefined ? `%${search}%` : undefined;
+  const filtered = searchPattern === undefined ? query : query.where((item) =>
+    or(item.sku.like(searchPattern), item.name.like(searchPattern)));
+  const page = afterCreatedAt !== undefined && afterId !== undefined
+    ? filtered.cursor({ createdAt: new Date(afterCreatedAt), id: afterId })
+    : filtered;
+  const rows = await page.limit(limit + 1).all();
+  const items = rows.slice(0, limit).map(({ id, sku, name }) => ({ id, sku, name }));
+  const last = rows[items.length - 1];
+  return {
+    items,
+    nextCursor: rows.length > limit && last
+      ? { createdAt: last.createdAt.toISOString(), id: last.id }
+      : null,
+  };
 }
 
 export async function listItemLevel({

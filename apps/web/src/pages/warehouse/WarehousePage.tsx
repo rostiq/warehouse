@@ -6,7 +6,7 @@ import { LocationTreePanel } from '@/features/locations';
 import { getErrorMessage } from '@/i18n/errors';
 import { canManageCatalog } from '@/lib/hierarchy';
 import { useItemsQuery, useLocationsQuery } from '@/queries/warehouse-queries';
-import { useDebouncedSearch } from './useDebouncedSearch';
+import { useDebouncedSearch } from '@/lib/useDebouncedSearch';
 
 interface WarehousePageProps {
   user: UserDto;

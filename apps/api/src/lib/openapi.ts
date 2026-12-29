@@ -14,7 +14,9 @@ import {
   ItemsResponseSchema,
   ItemLevelResponseSchema,
   ItemParentOptionsResponseSchema,
+  ItemParentOptionsPageResponseSchema,
   ITEM_LEVEL_PAGE_SIZE,
+  ITEM_SEARCH_MAX_LENGTH,
   StockMoveResponseSchema,
   StockMovesResponseSchema,
   OkResponseSchema,
@@ -53,16 +55,21 @@ function errors(...codes: number[]) {
 }
 
 const anonymous = { security: [] };
+const itemSearchParameter = { name: 'search', in: 'query', schema: { type: 'string', minLength: 1, maxLength: ITEM_SEARCH_MAX_LENGTH } };
 const queryParameters = [
   { name: 'locationId', in: 'query', schema: { type: 'string', format: 'uuid' } },
-  { name: 'search', in: 'query', schema: { type: 'string', minLength: 1, maxLength: 120 } },
+  itemSearchParameter,
+];
+
+const itemCursorParameters = [
+  { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: ITEM_LEVEL_PAGE_SIZE.MAX, default: ITEM_LEVEL_PAGE_SIZE.DEFAULT } },
+  { name: 'afterCreatedAt', in: 'query', description: 'Pair with afterId from nextCursor.', schema: { type: 'string', format: 'date-time' } },
+  { name: 'afterId', in: 'query', description: 'Pair with afterCreatedAt from nextCursor.', schema: { type: 'string', format: 'uuid' } },
 ];
 
 const itemLevelParameters = [
   { name: 'parentItemId', in: 'query', description: 'Omit to list roots; set to an item ID to list its direct children.', schema: { type: 'string', format: 'uuid' } },
-  { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: ITEM_LEVEL_PAGE_SIZE.MAX, default: ITEM_LEVEL_PAGE_SIZE.DEFAULT } },
-  { name: 'afterCreatedAt', in: 'query', description: 'Pair with afterId from nextCursor.', schema: { type: 'string', format: 'date-time' } },
-  { name: 'afterId', in: 'query', description: 'Pair with afterCreatedAt from nextCursor.', schema: { type: 'string', format: 'uuid' } },
+  ...itemCursorParameters,
 ];
 
 export function createOpenApiDocument() {
@@ -107,6 +114,14 @@ export function createOpenApiDocument() {
           responses: { 200: jsonResponse('Parent item labels', 'ItemParentOptionsResponse'), ...errors(401, 403, 500) },
         },
       },
+      '/items/parent-options/page': {
+        get: {
+          summary: 'Page parent item choices (admin or manager)',
+          description: 'Filter by SKU or name; pass both nextCursor fields to continue the same search.',
+          parameters: [itemSearchParameter, ...itemCursorParameters],
+          responses: { 200: jsonResponse('Parent item choices page', 'ItemParentOptionsPageResponse'), ...errors(400, 401, 403, 500) },
+        },
+      },
       '/items/level': {
         get: {
           summary: 'Page one inventory hierarchy level',
@@ -141,6 +156,7 @@ export function createOpenApiDocument() {
         ItemsResponse: schema(ItemsResponseSchema),
         ItemLevelResponse: schema(ItemLevelResponseSchema),
         ItemParentOptionsResponse: schema(ItemParentOptionsResponseSchema),
+        ItemParentOptionsPageResponse: schema(ItemParentOptionsPageResponseSchema),
         StockMoveResponse: schema(StockMoveResponseSchema),
         StockMovesResponse: schema(StockMovesResponseSchema),
         Ok: schema(OkResponseSchema),
