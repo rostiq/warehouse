@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { createWebServer } from '../apps/web/server.mjs';
 import {
   ITEM_LEVEL_PAGE_SIZE,
+  WEB_CONTENT_SECURITY_POLICY,
   ItemLevelQuerySchema,
   ItemLevelResponseSchema,
   ItemsResponseSchema,
@@ -64,7 +65,21 @@ test.afterAll(async () => {
   await closed;
 });
 
+async function capturePolicyViolations(page) {
+  await page.addInitScript(() => {
+    window.__warehousePolicyViolations = [];
+    document.addEventListener('securitypolicyviolation', (event) => {
+      window.__warehousePolicyViolations.push(event.effectiveDirective);
+    });
+  });
+}
+
+async function policyViolations(page) {
+  return page.evaluate(() => window.__warehousePolicyViolations);
+}
+
 test('large inventory startup bounds requests, payload bytes and rendered item rows', async ({ page }) => {
+  await capturePolicyViolations(page);
   const { roots, childrenByRoot, all } = buildInventory();
   const fullCatalogBody = JSON.stringify(ItemsResponseSchema.parse({ items: all }));
   const parentOptionsBody = JSON.stringify(ItemParentOptionsResponseSchema.parse({ items: all }));
@@ -179,9 +194,11 @@ test('large inventory startup bounds requests, payload bytes and rendered item r
   console.log(JSON.stringify({ benchmark: 'parent item options', catalogItems: all.length,
     initialOptionRows: PAGE_SIZE, uncompressedOptionsPageBytes: firstOptionBytes,
     uncompressedAllOptionsBaselineBytes: allOptionBytes, uncompressedFullCatalogBaselineBytes: fullCatalogBytes }));
+  expect(await policyViolations(page)).toEqual([]);
 });
 
 test('public landing defers login and authenticated application chunks', async ({ page }) => {
+  await capturePolicyViolations(page);
   const scripts = new Set();
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -196,7 +213,8 @@ test('public landing defers login and authenticated application chunks', async (
   await page.route('**/api/demo/status', (route) => route.fulfill({
     status: 404, json: { error: 'Not found' },
   }));
-  await page.goto(origin);
+  const response = await page.goto(origin);
+  expect(response.headers()['content-security-policy']).toBe(WEB_CONTENT_SECURITY_POLICY);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Твій склад. Під повним контролем.');
   expect(loaded('index')).toBe(true);
   expect(loaded('LoginPage')).toBe(false);
@@ -209,8 +227,18 @@ test('public landing defers login and authenticated application chunks', async (
   expect(initialJsBytes).toBeGreaterThan(0);
   expect(initialJsBytes).toBeLessThan(500_000);
   console.log(JSON.stringify({ benchmark: 'public landing', initialJsBytes }));
+  expect(await policyViolations(page)).toEqual([]);
   await page.getByRole('banner').getByRole('link', { name: 'Увійти', exact: true }).click();
   await expect(page.locator('#login-email')).toBeVisible();
   expect(loaded('LoginPage')).toBe(true);
   expect(loaded('AuthenticatedApp')).toBe(false);
+  expect(await policyViolations(page)).toEqual([]);
+  await page.evaluate(() => {
+    const script = document.createElement('script');
+    script.textContent = 'window.__warehouseInlineScriptRan = true';
+    document.body.append(script);
+    script.remove();
+  });
+  await expect.poll(async () => (await policyViolations(page)).some((directive) => directive.startsWith('script-src'))).toBe(true);
+  expect(await page.evaluate(() => window.__warehouseInlineScriptRan)).toBeUndefined();
 });

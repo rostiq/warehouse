@@ -94,11 +94,12 @@ test('stage demo registers only with isolated configuration and issues a limited
 
 test('stage readiness publishes only the validated public Render commit SHA', async () => {
   const { stageResponseHeaders } = await import('../../apps/api/stage.mjs');
+  const { WEB_CONTENT_SECURITY_POLICY } = await import('@warehouse/shared');
   const commit = 'a'.repeat(40);
   const headersFor = (path, renderCommit) => {
     const headers = {};
     let nextCalls = 0;
-    stageResponseHeaders({ ...env, RENDER_GIT_COMMIT: renderCommit })(
+    stageResponseHeaders({ ...env, RENDER_GIT_COMMIT: renderCommit }, WEB_CONTENT_SECURITY_POLICY)(
       { path }, { setHeader: (key, value) => { headers[key] = value; } },
       () => { nextCalls += 1; },
     );
@@ -110,7 +111,13 @@ test('stage readiness publishes only the validated public Render commit SHA', as
     'Cache-Control': 'no-store',
     'X-Reservoir-Revision': commit,
   });
-  assert.deepEqual(headersFor('/app', commit), { 'X-Robots-Tag': 'noindex, nofollow' });
+  for (const path of ['/', '/app', '/login', '/apix']) {
+    assert.deepEqual(headersFor(path, commit), {
+      'X-Robots-Tag': 'noindex, nofollow',
+      'Content-Security-Policy': WEB_CONTENT_SECURITY_POLICY,
+    });
+  }
+  assert.deepEqual(headersFor('/api/docs', commit), { 'X-Robots-Tag': 'noindex, nofollow' });
   for (const invalid of [undefined, '', 'short', 'secret-that-must-not-be-exposed', 'b'.repeat(40) + '\n']) {
     assert.deepEqual(headersFor('/api/ready', invalid), {
       'X-Robots-Tag': 'noindex, nofollow',
