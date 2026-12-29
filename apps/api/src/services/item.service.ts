@@ -13,8 +13,8 @@ import type {
   ItemMoveOptionsPageResponse,
 } from '@warehouse/shared';
 import type { Scalars } from '@prisma/orm-postgres/family-contract/types';
-import { and, or } from '@prisma/orm-postgres/orm-client';
-import type { Models } from '../prisma/contract.d.js';
+import { and, or, type ModelAccessor } from '@prisma/orm-postgres/orm-client';
+import type { Contract, Models } from '../prisma/contract.d.js';
 import { db } from '../prisma/db.js';
 import { isUniqueConstraintViolation, UNIQUE_CONSTRAINT } from '../prisma/unique-constraint.js';
 import { toLocationSummaryDto } from './location-summary.js';
@@ -72,34 +72,26 @@ function itemWithRelationsQuery() {
   ).include('parentItem', (parent) => parent.select('id', 'sku', 'name'));
 }
 
-export async function listItems(
-  filters: ItemsQueryInput,
-): Promise<ItemWithRelationsDto[]> {
-  const baseQuery = itemWithRelationsQuery();
+type ItemFilterFields = ModelAccessor<Contract, 'Item', 'public'>;
 
-  const { locationId, search } = filters;
-  const searchPattern = search !== undefined ? `%${search}%` : undefined;
+function itemFilter({ locationId, search }: ItemsQueryInput) {
+  const pattern = search !== undefined ? `%${search}%` : undefined;
+  if (locationId !== undefined && pattern !== undefined) {
+    return (item: ItemFilterFields) => and(
+      item.locationId.eq(locationId),
+      or(item.sku.like(pattern), item.name.like(pattern)),
+    );
+  }
+  if (locationId !== undefined) return (item: ItemFilterFields) => item.locationId.eq(locationId);
+  if (pattern !== undefined) return (item: ItemFilterFields) => or(item.sku.like(pattern), item.name.like(pattern));
+  return null;
+}
 
-  const filteredQuery =
-    locationId !== undefined && searchPattern !== undefined
-      ? baseQuery.where((item) =>
-          and(
-            item.locationId.eq(locationId),
-            or(item.sku.like(searchPattern), item.name.like(searchPattern)),
-          ),
-        )
-      : locationId !== undefined
-        ? baseQuery.where({ locationId })
-        : searchPattern !== undefined
-          ? baseQuery.where((item) =>
-              or(item.sku.like(searchPattern), item.name.like(searchPattern)),
-            )
-          : baseQuery;
-
-  const items = await filteredQuery
-    .orderBy((item) => item.createdAt.desc())
-    .all();
-
+export async function listItems(filters: ItemsQueryInput): Promise<ItemWithRelationsDto[]> {
+  const query = itemWithRelationsQuery();
+  const match = itemFilter(filters);
+  const filtered = match ? query.where(match) : query;
+  const items = await filtered.orderBy((item) => item.createdAt.desc()).all();
   return items.map(toItemWithRelationsDto);
 }
 
@@ -154,28 +146,27 @@ export async function listItemMoveOptionsPage({
 }
 
 export async function listItemLevel({
-  parentItemId, limit, afterCreatedAt, afterId,
+  parentItemId, locationId, search, limit, afterCreatedAt, afterId,
 }: ItemLevelQueryInput): Promise<ItemLevelResponse> {
-  const query = itemWithRelationsQuery()
-    .where({ parentItemId: parentItemId ?? null })
-    .include('childItems', (children) => children.count())
+  const match = itemFilter({ locationId, search });
+  const baseQuery = itemWithRelationsQuery();
+  const level = match
+    ? parentItemId
+      ? baseQuery.where({ parentItemId }).where(match).where((item) => item.parentItem.some(match))
+      : baseQuery.where(match).where((item) => item.parentItem.none(match))
+    : baseQuery.where({ parentItemId: parentItemId ?? null });
+  const query = level
+    .include('childItems', (children) => match ? children.where(match).count() : children.count())
     .orderBy([(item) => item.createdAt.desc(), (item) => item.id.desc()]);
   const cursor = toCreatedAtCursor({ afterCreatedAt, afterId });
   const pageQuery = cursor
     ? query.where((item) => item.createdAt.lte(cursor.createdAt)).cursor(cursor)
     : query;
   const rows = await pageQuery.limit(limit + 1).all();
-  const items = rows.slice(0, limit).map((row) => ({
+  return toCreatedAtPage(rows, limit, (row) => ({
     ...toItemWithRelationsDto(row),
     hasChildren: row.childItems > 0,
   }));
-  const last = items.at(-1);
-  return {
-    items,
-    nextCursor: rows.length > limit && last
-      ? { createdAt: last.createdAt, id: last.id }
-      : null,
-  };
 }
 
 export async function createItem(

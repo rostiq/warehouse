@@ -60,10 +60,11 @@ test('item hierarchy level query bounds page size and requires a complete cursor
   assert.deepEqual(ItemLevelQuerySchema.parse({}), { limit: ITEM_LEVEL_PAGE_SIZE.DEFAULT });
   assert.equal(ItemLevelQuerySchema.parse({ limit: '2', parentItemId: id }).limit, 2);
   assert.equal(ItemLevelQuerySchema.parse({ afterCreatedAt: timestamp, afterId: id }).afterId, id);
+  assert.deepEqual(ItemLevelQuerySchema.parse({ locationId: id, search: '  match  ' }), { locationId: id, search: 'match', limit: ITEM_LEVEL_PAGE_SIZE.DEFAULT });
   for (const invalid of [
     { limit: '0' }, { limit: String(ITEM_LEVEL_PAGE_SIZE.MAX + 1) }, { limit: '1.5' },
     { limit: ['2', '3'] }, { afterId: id }, { afterCreatedAt: timestamp },
-    { parentItemId: 'invalid' }, { search: 'not a level filter' },
+    { parentItemId: 'invalid' }, { search: '' }, { locationId: 'invalid' }, { unknown: 'filter' },
   ]) {
     assert.equal(ItemLevelQuerySchema.safeParse(invalid).success, false);
   }

@@ -163,6 +163,7 @@ const cursorError = { message: 'Both cursor fields are required together', path:
 
 export const ItemLevelQuerySchema = z.strictObject({
   parentItemId: UuidSchema.optional(),
+  ...ItemsQuerySchema.shape,
   ...cursorQueryFields,
 }).refine(hasCompleteCursor, cursorError);
 export type ItemLevelQueryInput = z.infer<typeof ItemLevelQuerySchema>;
