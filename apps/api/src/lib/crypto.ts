@@ -29,6 +29,9 @@ function getSessionSecret(): string {
     process.env.SESSION_SECRET?.trim() || process.env.JWT_SECRET?.trim();
 
   if (configured) {
+    if (process.env.NODE_ENV === 'production' && configured === DEV_FALLBACK_SECRET) {
+      throw new Error('The development session fallback cannot be used in production');
+    }
     return configured;
   }
 
@@ -39,6 +42,10 @@ function getSessionSecret(): string {
   }
 
   return DEV_FALLBACK_SECRET;
+}
+
+export function assertSessionConfiguration(): void {
+  getSessionSecret();
 }
 
 function derivePassword(password: string, salt: string): Promise<Buffer> {

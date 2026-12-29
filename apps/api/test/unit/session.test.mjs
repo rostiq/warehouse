@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID, scryptSync } from 'node:crypto';
-import { getSessionCookieOptions, signSessionToken, verifySessionToken, hashPassword, verifyPassword } from '../../src/lib/crypto.ts';
+import { assertSessionConfiguration, getSessionCookieOptions, signSessionToken, verifySessionToken, hashPassword, verifyPassword } from '../../src/lib/crypto.ts';
 
 test('session tokens reject tampering and expired sessions', () => {
   const id = randomUUID();
@@ -39,4 +39,29 @@ test('production session cookies are secure and passwords are independently salt
   const oldSalt = 'legacy-test-salt';
   const oldHash = oldSalt + ':' + scryptSync(password, oldSalt, 64).toString('hex');
   assert.equal(await verifyPassword(password, oldHash), true);
+});
+
+
+test('production session configuration fails closed before serving requests', () => {
+  const previous={ NODE_ENV: process.env.NODE_ENV, SESSION_SECRET: process.env.SESSION_SECRET, JWT_SECRET: process.env.JWT_SECRET };
+  try {
+    process.env.NODE_ENV='production';
+    delete process.env.SESSION_SECRET;
+    delete process.env.JWT_SECRET;
+    assert.throws(assertSessionConfiguration, /must be configured/);
+    process.env.SESSION_SECRET='   ';
+    assert.throws(assertSessionConfiguration, /must be configured/);
+    process.env.SESSION_SECRET='dev-only-warehouse-session-secret-do-not-use-in-production';
+    assert.throws(assertSessionConfiguration, /development session fallback/);
+    delete process.env.SESSION_SECRET;
+    process.env.JWT_SECRET='compatibility-test-key';
+    assert.doesNotThrow(assertSessionConfiguration);
+    process.env.SESSION_SECRET='test-primary-key';
+    assert.doesNotThrow(assertSessionConfiguration);
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key]=value;
+    }
+  }
 });
