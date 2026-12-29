@@ -61,7 +61,7 @@ export function createOpenApiDocument() {
     info: {
       title: 'Warehouse ERP API',
       version: '1.0.0',
-      description: 'Inventory catalog, location hierarchy, session authentication, and stock movement history.',
+      description: 'Inventory catalog, location hierarchy, session authentication, and stock movement history. Swagger UI supports read-only requests; to use protected endpoints, [sign in](/login) in the same browser first.',
     },
     servers: [{ url: '/api' }],
     security: [{ sessionCookie: [] }],
