@@ -123,3 +123,37 @@ test('large inventory startup bounds requests, payload bytes and rendered item r
   expect(requests).toHaveLength(3);
   expect(requests[2]).toMatchObject({ path: '/api/items/level', parent: null, afterId: roots[PAGE_SIZE - 1].id });
 });
+
+test('public landing defers login and authenticated application chunks', async ({ page }) => {
+  const scripts = new Set();
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.origin === origin && url.pathname.startsWith('/assets/') && url.pathname.endsWith('.js')) {
+      scripts.add(url.pathname);
+    }
+  });
+  const loaded = (chunkName) => [...scripts].some((path) => path.startsWith(`/assets/${chunkName}-`));
+  await page.route('**/api/auth/me', (route) => route.fulfill({
+    status: 401, json: { error: 'Authentication required' },
+  }));
+  await page.route('**/api/demo/status', (route) => route.fulfill({
+    status: 404, json: { error: 'Not found' },
+  }));
+  await page.goto(origin);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Твій склад. Під повним контролем.');
+  expect(loaded('index')).toBe(true);
+  expect(loaded('LoginPage')).toBe(false);
+  expect(loaded('AuthenticatedApp')).toBe(false);
+  const initialJsBytes = await page.evaluate(() =>
+    performance.getEntriesByType('resource')
+      .filter((resource) => new URL(resource.name).pathname.startsWith('/assets/') &&
+        new URL(resource.name).pathname.endsWith('.js'))
+      .reduce((sum, resource) => sum + resource.decodedBodySize, 0));
+  expect(initialJsBytes).toBeGreaterThan(0);
+  expect(initialJsBytes).toBeLessThan(500_000);
+  console.log(JSON.stringify({ benchmark: 'public landing', initialJsBytes }));
+  await page.getByRole('banner').getByRole('link', { name: 'Увійти', exact: true }).click();
+  await expect(page.locator('#login-email')).toBeVisible();
+  expect(loaded('LoginPage')).toBe(true);
+  expect(loaded('AuthenticatedApp')).toBe(false);
+});

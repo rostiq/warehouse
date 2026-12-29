@@ -2,13 +2,20 @@ import { lazy, Suspense, useEffect } from 'react';
 import { LandingPage } from '@/pages/landing/LandingPage';
 import { navigate, routes, usePathname } from './navigation';
 import { useLanguage } from '@/i18n/useLanguage';
-import { LoginPage } from '@/pages/login/LoginPage';
 import { Button } from '@/components/ui/button';
-import { MainLayout } from '@/layouts/main/MainLayout';
 import { getErrorMessage } from '@/i18n/errors';
 import { useSessionQuery, useDemoAvailabilityQuery } from '@/queries/warehouse-queries';
 
-const WarehousePage = lazy(() => import('@/pages/warehouse/WarehousePage').then((module) => ({ default: module.WarehousePage })));
+const LoginPage = lazy(() => import('@/pages/login/LoginPage').then((module) => ({ default: module.LoginPage })));
+const AuthenticatedApp = lazy(() => import('./AuthenticatedApp').then((module) => ({ default: module.AuthenticatedApp })));
+
+function PageLoading({ message }: { message: string }) {
+  return (
+    <div role="status" className="flex min-h-screen items-center justify-center bg-muted/40 text-sm text-muted-foreground">
+      {message}
+    </div>
+  );
+}
 
 function App() {
   const { t, language } = useLanguage();
@@ -35,11 +42,7 @@ function App() {
   }
 
   if (sessionQuery.isPending) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-muted/40 text-sm text-muted-foreground">
-        {t.checkingSession}
-      </div>
-    );
+    return <PageLoading message={t.checkingSession} />;
   }
 
   if (sessionQuery.isError) {
@@ -61,16 +64,13 @@ function App() {
   }
 
   const user = sessionQuery.data;
-  if (!user) {
-    return <LoginPage demoEnabled={demoEnabled} />;
-  }
-
+  const demoMode = demoEnabled && user?.email === 'stage-admin@warehouse.local';
   return (
-    <MainLayout user={user} demoMode={demoEnabled && user.email === 'stage-admin@warehouse.local'}>
-      <Suspense fallback={<div role="status" className="flex flex-1 items-center justify-center p-4 text-sm text-muted-foreground">{t.checkingSession}</div>}>
-        <WarehousePage user={user} />
-      </Suspense>
-    </MainLayout>
+    <Suspense fallback={<PageLoading message={t.checkingSession} />}>
+      {user
+        ? <AuthenticatedApp user={user} demoMode={demoMode} />
+        : <LoginPage demoEnabled={demoEnabled} />}
+    </Suspense>
   );
 }
 
