@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import pg from 'pg';
 import { ITEM_LEVEL_PAGE_SIZE } from '@warehouse/shared';
+import { planSummary } from './query-plan-summary.mjs';
 
 const databaseUrl = process.env.WAREHOUSE_TEST_DATABASE_URL;
 assert.ok(databaseUrl, 'Set WAREHOUSE_TEST_DATABASE_URL to a disposable local PostgreSQL database');
@@ -36,25 +37,6 @@ function pageQuery(parentId, cursor) {
     text: `SELECT * FROM pg_temp.${TABLE} WHERE ${predicate}
       ORDER BY "createdAt" DESC, "id" DESC LIMIT $${params.length}`,
     values: params,
-  };
-}
-
-function planSummary(explain) {
-  const { Plan: plan, 'Execution Time': executionMs } = explain[0];
-  const nodes = [];
-  function visit(node) {
-    nodes.push({
-      type: node['Node Type'],
-      index: node['Index Name'],
-      rows: node['Actual Rows'],
-    });
-    for (const child of node.Plans ?? []) visit(child);
-  }
-  visit(plan);
-  return {
-    executionMs,
-    localBlocks: (plan['Local Hit Blocks'] ?? 0) + (plan['Local Read Blocks'] ?? 0),
-    nodes,
   };
 }
 
