@@ -44,7 +44,9 @@ test('stock movement API persists valid transactions and rejects invalid ones', 
 
   const health = await request('/health');
   assert.ok(health.response.headers.get('x-request-id'));
-  await request('/ready');
+  assert.equal(health.response.headers.get('cache-control'), 'no-store');
+  const readiness = await request('/ready');
+  assert.equal(readiness.response.headers.get('cache-control'), 'no-store');
   const openapi = (await request('/openapi.json')).json;
   assert.equal(openapi.openapi, '3.1.0');
   const unauthorized = await request('/stock-moves', 'GET', undefined, 401, false);

@@ -11,7 +11,7 @@ import { OPENAPI_PATH, SWAGGER_UI_PATH } from './lib/swagger-ui-config.js';
 import { createSwaggerUiRouter } from './lib/swagger-ui.js';
 import { API_JSON_BODY_LIMIT_BYTES, DEFAULT_WEB_ORIGIN } from './lib/security.constants.js';
 import { createCsrfGuard, privateApiHeaders, securityHeaders } from './middleware/security.js';
-import { requestLog } from './middleware/request-log.js';
+import { createRequestLog } from './middleware/request-log.js';
 import { db } from './prisma/db.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { assertSessionConfiguration } from './lib/crypto.js';
@@ -25,7 +25,7 @@ export function createApp(additionalOrigins: readonly string[] = []): Express {
   const app = express();
   const openApi = createOpenApiDocument();
   app.disable('x-powered-by');
-  app.use(requestLog);
+  app.use(createRequestLog(Object.keys(openApi.paths).map(path => '/api' + path)));
   app.use(securityHeaders);
 
   const corsOrigin = process.env.CORS_ORIGIN ?? DEFAULT_WEB_ORIGIN;
@@ -39,11 +39,11 @@ export function createApp(additionalOrigins: readonly string[] = []): Express {
   const mutationGuard = createCsrfGuard(new Set([corsOrigin, ...additionalOrigins]));
   const parseJson = express.json({ limit: API_JSON_BODY_LIMIT_BYTES });
 
-  app.get('/api/health', (_req: Request, res: Response) => {
+  app.get('/api/health', privateApiHeaders, (_req: Request, res: Response) => {
     res.status(200).json({ ok: true });
   });
 
-  app.get('/api/ready', async (_req: Request, res: Response) => {
+  app.get('/api/ready', privateApiHeaders, async (_req: Request, res: Response) => {
     try {
       await db.orm.public.User.select('id').first();
       res.status(200).json({ ok: true });

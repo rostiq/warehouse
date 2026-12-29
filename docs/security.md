@@ -50,8 +50,8 @@ route retains its stricter origin check. The private route cache and origin guar
 web proxy. Do not configure untrusted values in `CORS_ORIGIN`.
 
 API and deployed web responses set nosniff, frame denial, no-referrer and
-restricted permissions headers. Auth and inventory responses are marked
-`Cache-Control: no-store`. Swagger retains its dedicated CSP. The deployed SPA uses a separate shared
+restricted permissions headers. Auth, inventory, health and readiness responses are marked
+`Cache-Control: no-store`, including both Stage and the standalone production API. Request logs use only fixed route labels derived from the OpenAPI paths, plus a generic docs label and an unknown-route fallback; query strings, unknown paths, cookies, bodies and credentials are not logged. Swagger retains its dedicated CSP. The deployed SPA uses a separate shared
 Content-Security-Policy in both Stage and the production static server:
 same-origin scripts, fonts and API connections; same-origin/data images;
 no objects, frames, external form submissions, or inline scripts. Inline
