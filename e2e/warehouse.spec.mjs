@@ -59,6 +59,58 @@ test('authentication, stock receipt, persistence and logout', async ({ page, con
   await expect(page.locator('#login-email')).toBeVisible();
 });
 
+test('a committed receipt with a lost response is not applied twice on retry', async ({ page }) => {
+  const login = await page.request.post('/api/auth/login', {
+    data: { email: 'admin@warehouse.local', password: 'Admin12345!' },
+  });
+  expect(login.status()).toBe(200);
+  const { locations } = await (await page.request.get('/api/locations')).json();
+  const location = locations.find((entry) => entry.code === 'BIN-A1');
+  expect(location).toBeDefined();
+  const sku = `RETRY-${randomUUID()}`;
+  const created = await page.request.post('/api/items', {
+    data: { sku, name: 'Retry receipt fixture', unit: 'pcs', quantity: 10, locationId: location.id },
+  });
+  expect(created.status()).toBe(201);
+  const { item } = await created.json();
+  const attempts = [];
+  const results = [];
+  await page.route('**/api/stock-moves', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    attempts.push(route.request().postDataJSON());
+    const response = await route.fetch();
+    expect(response.status()).toBe(201);
+    results.push((await response.json()).stockMove);
+    if (attempts.length === 1) return route.abort('failed');
+    return route.fulfill({ response });
+  });
+
+  await page.goto('/app');
+  await page.getByPlaceholder('Пошук за SKU або назвою...').fill(sku);
+  const row = page.getByRole('row').filter({ hasText: sku });
+  await expect(row).toContainText('10 pcs');
+  await row.getByRole('button', { name: 'Рух', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Надходження', exact: true }).click();
+  await dialog.locator('#move-qty').fill('3');
+  const submit = dialog.getByRole('button', { name: 'Провести рух' });
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  await expect(dialog.getByRole('alert')).toContainText('Результат руху не підтверджено');
+  await expect.poll(() => attempts.length).toBe(1);
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  await expect(dialog).toBeHidden();
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0].operationId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(attempts[1]).toEqual(attempts[0]);
+  expect(results[0].id).toBe(attempts[0].operationId);
+  expect(results[1].id).toBe(results[0].id);
+  await expect(row).toContainText('13 pcs');
+  const { stockMoves } = await (await page.request.get('/api/stock-moves')).json();
+  expect(stockMoves.filter((entry) => entry.itemId === item.id)).toHaveLength(1);
+});
+
 test('warehouse panels fill desktop height and scroll independently; mobile stacks them', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const login = await page.request.post('/api/auth/login', {

@@ -31,3 +31,13 @@ test('rejects invalid item/location identifiers and oversized notes', () => {
     assert.equal(CreateStockMoveSchema.safeParse({ ...base, toLocationId, ...patch }).success, false);
   }
 });
+
+test('accepts an optional canonical UUID v4 operation ID and rejects malformed keys', () => {
+  const operationId = 'AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA';
+  const parsed = CreateStockMoveSchema.parse({ ...base, toLocationId, operationId });
+  assert.equal(parsed.operationId, operationId.toLowerCase());
+  assert.equal(CreateStockMoveSchema.parse({ ...base, toLocationId }).operationId, undefined);
+  for (const invalid of ['not-a-uuid', null, '11111111-1111-1111-8111-111111111111']) {
+    assert.equal(CreateStockMoveSchema.safeParse({ ...base, toLocationId, operationId: invalid }).success, false);
+  }
+});

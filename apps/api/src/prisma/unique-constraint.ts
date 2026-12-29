@@ -4,6 +4,7 @@ export const UNIQUE_CONSTRAINT = {
   ITEM_SKU: 'Item_sku_key',
   LOCATION_CODE: 'Location_code_key',
   USER_EMAIL: 'User_email_key',
+  STOCK_MOVE_ID: 'StockMove_pkey',
 } as const;
 
 type UniqueConstraint = (typeof UNIQUE_CONSTRAINT)[keyof typeof UNIQUE_CONSTRAINT];
