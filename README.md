@@ -54,6 +54,13 @@ Production deploys only from the `production` branch. Merging into `main` trigge
 
 ## Testing and quality gates
 
+The required CI check blocks merges into `main` and `production` until lint,
+build, unit, integration, browser tests and the runtime dependency audit pass.
+Run `npm audit --omit=dev --audit-level=high` for the blocking audit and
+`npm audit` to review the full development toolchain separately. See
+[dependency security](docs/security.md) for the known toolchain finding.
+
+
 ```bash
 npm test                      # shared validation + API unit/contract tests
 npm run build                 # shared, API and web build/typecheck

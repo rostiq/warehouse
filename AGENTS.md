@@ -68,6 +68,8 @@ npm run db:seed -w apps/api          # Seed test data
 npm exec -w apps/api -- prisma db migrate   # Apply DB migrations
 ```
 
+CI must pass the runtime dependency audit (`npm audit --omit=dev --audit-level=high`) in addition to lint, build and tests. Keep the required CI job name stable because GitHub enforces it on `main` and `production`.
+
 Before finishing any change, run the smallest check that covers it: `npm run build` for cross-package edits, or the typecheck/build of the one workspace you touched.
 
 ## Environment Setup
