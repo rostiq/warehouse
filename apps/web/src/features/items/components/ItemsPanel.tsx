@@ -1,6 +1,6 @@
 import { useLanguage } from '@/i18n/useLanguage';
-import { useCallback, useMemo, useState } from 'react';
-import type { ItemWithRelationsDto, LocationDto } from '@warehouse/shared';
+import { useCallback, useState } from 'react';
+import { ITEM_SEARCH_MAX_LENGTH, type ItemsQueryInput, type LocationDto } from '@warehouse/shared';
 import {
   ArrowRightLeft,
   History,
@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 import { StockMoveModal, StockMoveHistoryModal } from '@/features/stock-moves';
 import { CreateItemModal } from '../modals/CreateItemModal';
-import { ItemsTable } from './ItemsTable';
 import { PaginatedItemsTable } from './PaginatedItemsTable';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,35 +21,27 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import type { TableState } from '@/components/common/Table';
-import { buildItemTree, flattenItemTree } from '@/lib/hierarchy';
 
 type ActiveModal =
   { kind: 'item' } | { kind: 'move'; itemId?: string } | { kind: 'history' };
 
 interface ItemsPanelProps {
-  items: readonly ItemWithRelationsDto[];
-  isFiltered: boolean;
+  filters: ItemsQueryInput;
+  isSearchReady: boolean;
   locations: readonly LocationDto[];
   selectedLocation: LocationDto | null;
   search: string;
-  isLoading: boolean;
-  isError: boolean;
-  errorMessage: string | null;
   canManage: boolean;
   onSearchChange: (value: string) => void;
   onClearLocationFilter: () => void;
 }
 
 export function ItemsPanel({
-  items,
-  isFiltered,
+  filters,
+  isSearchReady,
   locations,
   selectedLocation,
   search,
-  isLoading,
-  isError,
-  errorMessage,
   canManage,
   onSearchChange,
   onClearLocationFilter,
@@ -65,17 +56,6 @@ export function ItemsPanel({
   function closeModal() {
     setModal(null);
   }
-
-  const nestedRows = useMemo(
-    () => flattenItemTree(buildItemTree(items)),
-    [items],
-  );
-
-  const state: TableState | undefined = isLoading
-    ? { kind: 'loading', message: t.loadingItems }
-    : isError
-      ? { kind: 'error', message: errorMessage ?? t.itemsFailed }
-      : undefined;
 
   return (
     <Card className="min-w-0 lg:min-h-0">
@@ -136,6 +116,7 @@ export function ItemsPanel({
             <Input
               placeholder={t.search}
               value={search}
+              maxLength={ITEM_SEARCH_MAX_LENGTH}
               onChange={(e) => onSearchChange(e.target.value)}
               className="pl-8"
             />
@@ -155,11 +136,12 @@ export function ItemsPanel({
         </div>
 
         <div className="min-w-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-          {isFiltered ? (
-            <ItemsTable rows={nestedRows} state={state} onMove={openMove} />
-          ) : (
-            <PaginatedItemsTable onMove={openMove} />
-          )}
+          <PaginatedItemsTable
+            key={JSON.stringify(filters)}
+            filters={filters}
+            enabled={isSearchReady}
+            onMove={openMove}
+          />
         </div>
       </CardContent>
 

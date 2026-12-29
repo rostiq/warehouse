@@ -22,7 +22,6 @@ import {
   fetchCurrentUser,
   fetchDemoAvailability,
   loginDemo,
-  fetchItems,
   fetchItemLevel,
   fetchItemParentOptionsPage,
   fetchItemMoveOptionsPage,
@@ -42,13 +41,11 @@ export const warehouseKeys = {
   demoAvailability: () => ['stage-demo-availability'] as const,
   locations: () => [...warehouseKeys.all, 'locations'] as const,
   itemsRoot: () => [...warehouseKeys.all, 'items'] as const,
-  items: (filters: ItemsQueryInput) =>
-    [...warehouseKeys.itemsRoot(), filters] as const,
   itemMoveOptions: (search: string) => [...warehouseKeys.itemsRoot(), 'move-options', 'page', search] as const,
   itemMoveOption: (id: string | undefined) => [...warehouseKeys.itemsRoot(), 'move-options', 'item', id ?? null] as const,
   itemParentOptions: (search: string) => [...warehouseKeys.itemsRoot(), 'parent-options', search] as const,
-  itemLevel: (parentItemId?: string) =>
-    [...warehouseKeys.itemsRoot(), 'level', parentItemId ?? null] as const,
+  itemLevel: (parentItemId: string | undefined, filters: ItemsQueryInput) =>
+    [...warehouseKeys.itemsRoot(), 'level', parentItemId ?? null, filters] as const,
   stockMoves: () => [...warehouseKeys.all, 'stock-moves'] as const,
 };
 
@@ -125,14 +122,6 @@ export function useCreateLocationMutation() {
   });
 }
 
-export function useItemsQuery(filters: ItemsQueryInput, enabled: boolean) {
-  return useQuery({
-    queryKey: warehouseKeys.items(filters),
-    queryFn: ({ signal }) => fetchItems(filters, signal),
-    enabled,
-  });
-}
-
 export function useItemParentOptionsPageQuery(search: string, enabled: boolean) {
   return useInfiniteQuery({
     queryKey: warehouseKeys.itemParentOptions(search),
@@ -164,12 +153,13 @@ export function useItemMoveOptionQuery(id: string | undefined, enabled: boolean)
   });
 }
 
-export function useItemLevelQuery(parentItemId?: string) {
+export function useItemLevelQuery(parentItemId: string | undefined, filters: ItemsQueryInput, enabled = true) {
   return useInfiniteQuery({
-    queryKey: warehouseKeys.itemLevel(parentItemId),
-    queryFn: ({ pageParam, signal }) => fetchItemLevel(parentItemId, pageParam, signal),
+    queryKey: warehouseKeys.itemLevel(parentItemId, filters),
+    queryFn: ({ pageParam, signal }) => fetchItemLevel(parentItemId, filters, pageParam, signal),
     initialPageParam: null as ItemLevelCursor | null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled,
   });
 }
 

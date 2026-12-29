@@ -120,19 +120,27 @@ test('large inventory startup bounds requests, payload bytes and rendered item r
       return route.fulfill({ body: fullCatalogBody, contentType: 'application/json' });
     }
     const query = ItemLevelQuerySchema.parse(Object.fromEntries(url.searchParams));
-    const level = query.parentItemId ? childrenByRoot.get(query.parentItemId) ?? [] : roots;
+    const filtered = Boolean(query.locationId || query.search);
+    const matches = all.filter((item) => (!query.locationId || item.locationId === query.locationId) &&
+      (!query.search || item.sku.includes(query.search) || item.name.includes(query.search)));
+    const matchedIds = new Set(matches.map(({ id }) => id));
+    const level = filtered
+      ? matches.filter((item) => query.parentItemId
+        ? matchedIds.has(query.parentItemId) && item.parentItemId === query.parentItemId
+        : !item.parentItemId || !matchedIds.has(item.parentItemId))
+      : query.parentItemId ? childrenByRoot.get(query.parentItemId) ?? [] : roots;
     const after = query.afterId ? level.findIndex((item) => item.id === query.afterId &&
       item.createdAt === query.afterCreatedAt) : -1;
     if (query.afterId) expect(after).toBeGreaterThanOrEqual(0);
     const start = after + 1;
     const items = level.slice(start, start + query.limit).map((item) =>
-      ({ ...item, hasChildren: childrenByRoot.has(item.id) }));
+      ({ ...item, hasChildren: filtered ? matches.some((child) => child.parentItemId === item.id) : childrenByRoot.has(item.id) }));
     const last = items.at(-1);
     const nextCursor = last && start + items.length < level.length
       ? { createdAt: last.createdAt, id: last.id } : null;
     const body = JSON.stringify(ItemLevelResponseSchema.parse({ items, nextCursor }));
     requests.push({ path: url.pathname, parent: query.parentItemId ?? null,
-      afterId: query.afterId ?? null, bytes: Buffer.byteLength(body) });
+      search: query.search ?? '', location: query.locationId ?? null, afterId: query.afterId ?? null, bytes: Buffer.byteLength(body) });
     return route.fulfill({ body, contentType: 'application/json' });
   });
 
@@ -204,6 +212,26 @@ test('large inventory startup bounds requests, payload bytes and rendered item r
   console.log(JSON.stringify({ benchmark: 'parent item options', catalogItems: all.length,
     initialOptionRows: PAGE_SIZE, uncompressedOptionsPageBytes: firstOptionBytes,
     uncompressedAllOptionsBaselineBytes: allOptionBytes, uncompressedFullCatalogBaselineBytes: fullCatalogBytes }));
+  await dialog.getByRole('button', { name: 'Скасувати', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: /Synthetic warehouse.*BENCH/ }).click();
+  const filteredRequests = () => requests.filter((entry) => entry.path === '/api/items/level' && entry.location === location.id);
+  await expect.poll(() => filteredRequests().length).toBe(1);
+  await expect(itemRows).toHaveCount(PAGE_SIZE);
+  const inventorySearch = page.getByPlaceholder('Пошук за SKU або назвою...');
+  await inventorySearch.fill('BENCH-');
+  await expect.poll(() => filteredRequests().some((entry) => entry.search === 'BENCH-' && entry.parent === null)).toBe(true);
+  await expect(itemRows).toHaveCount(PAGE_SIZE);
+  const firstFiltered = filteredRequests().find((entry) => entry.search === 'BENCH-' && entry.parent === null);
+  expect(firstFiltered.bytes).toBeLessThan(fullCatalogBytes / 10);
+  await inventory.getByRole('button', { name: 'Завантажити ще', exact: true }).click();
+  await expect(itemRows).toHaveCount(ROOT_COUNT);
+  await inventory.getByRole('button', { name: `Розкрити вкладені айтеми: ${roots[0].name}`, exact: true }).click();
+  await expect(itemRows).toHaveCount(ROOT_COUNT + CHILDREN_PER_ROOT);
+  expect(filteredRequests().some((entry) => entry.search === 'BENCH-' && entry.parent === roots[0].id)).toBe(true);
+  expect(requests.some(({ path }) => path === '/api/items')).toBe(false);
+  console.log(JSON.stringify({ benchmark: 'filtered inventory startup', catalogItems: all.length,
+    firstPageRows: PAGE_SIZE, firstPageBytes: firstFiltered.bytes, fullCatalogBaselineBytes: fullCatalogBytes }));
   expect(await policyViolations(page)).toEqual([]);
 });
 

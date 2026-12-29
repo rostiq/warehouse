@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import type { ItemLevelRow } from '@warehouse/shared';
+import type { ItemLevelRow, ItemsQueryInput } from '@warehouse/shared';
 import { Table, type TableColumn, type TableState } from '@/components/common/Table';
 import { TableDataRow } from '@/components/common/TableDataRow';
 import { Button } from '@/components/ui/button';
@@ -94,9 +94,10 @@ interface ExpandableRowProps {
   item: ItemLevelRow;
   depth: number;
   columns: ItemColumns;
+  filters: ItemsQueryInput;
 }
 
-function ExpandableRow({ item, depth, columns }: ExpandableRowProps) {
+function ExpandableRow({ item, depth, columns, filters }: ExpandableRowProps) {
   const { t } = useLanguage();
   const [expanded, setExpanded] = useState(false);
 
@@ -117,7 +118,7 @@ function ExpandableRow({ item, depth, columns }: ExpandableRowProps) {
     <>
       <TableDataRow row={{ item, depth, expandControl }} columns={columns} />
       {item.hasChildren && expanded ? (
-        <ChildLevel parent={item} depth={depth + 1} columns={columns} />
+        <ChildLevel parent={item} depth={depth + 1} columns={columns} filters={filters} />
       ) : null}
     </>
   );
@@ -127,15 +128,16 @@ interface ChildLevelProps {
   parent: ItemLevelRow;
   depth: number;
   columns: ItemColumns;
+  filters: ItemsQueryInput;
 }
 
-function ChildLevel({ parent, depth, columns }: ChildLevelProps) {
-  const query = useItemLevelQuery(parent.id);
+function ChildLevel({ parent, depth, columns, filters }: ChildLevelProps) {
+  const query = useItemLevelQuery(parent.id, filters);
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
     <>
-      {items.map((item) => <ExpandableRow key={item.id} item={item} depth={depth} columns={columns} />)}
+      {items.map((item) => <ExpandableRow key={item.id} item={item} depth={depth} columns={columns} filters={filters} />)}
       <LevelStatus query={query} columnCount={columns.length} parentName={parent.name} />
     </>
   );
@@ -143,17 +145,19 @@ function ChildLevel({ parent, depth, columns }: ChildLevelProps) {
 
 interface PaginatedItemsTableProps {
   onMove: MoveItemHandler;
+  filters: ItemsQueryInput;
+  enabled: boolean;
 }
 
-export function PaginatedItemsTable({ onMove }: PaginatedItemsTableProps) {
+export function PaginatedItemsTable({ onMove, filters, enabled }: PaginatedItemsTableProps) {
   const { t, language } = useLanguage();
-  const query = useItemLevelQuery();
+  const query = useItemLevelQuery(undefined, filters, enabled);
   const columns = useMemo(() => buildItemColumns(t, onMove), [t, onMove]);
   const rows: LevelViewRow[] = query.data?.pages.flatMap((page) =>
     page.items.map((item) => ({ item, depth: 0 })),
   ) ?? [];
 
-  const state: TableState | undefined = query.isPending
+  const state: TableState | undefined = !enabled || query.isPending
     ? { kind: 'loading', message: t.loadingItems }
     : query.isError && !query.data
       ? {
@@ -163,16 +167,23 @@ export function PaginatedItemsTable({ onMove }: PaginatedItemsTableProps) {
         }
       : undefined;
 
+  const hasNestedMatches = enabled && !state &&
+    Boolean(filters.locationId || filters.search) && rows.some(({ item }) => item.hasChildren);
   return (
-    <Table<LevelViewRow>
-      label={t.items}
-      rows={rows}
-      getRowKey={({ item }) => item.id}
-      columns={columns}
-      emptyMessage={t.noItems}
-      state={state}
-      renderRow={({ item, depth }) => <ExpandableRow item={item} depth={depth} columns={columns} />}
-      trailingRows={<LevelStatus query={query} columnCount={columns.length} />}
-    />
+    <>
+      {hasNestedMatches ? (
+        <p className="pb-2 text-xs text-muted-foreground">{t.nestedFilterHint}</p>
+      ) : null}
+      <Table<LevelViewRow>
+        label={t.items}
+        rows={rows}
+        getRowKey={({ item }) => item.id}
+        columns={columns}
+        emptyMessage={t.noItems}
+        state={state}
+        renderRow={({ item, depth }) => <ExpandableRow item={item} depth={depth} columns={columns} filters={filters} />}
+        trailingRows={<LevelStatus query={query} columnCount={columns.length} />}
+      />
+    </>
   );
 }
