@@ -15,6 +15,7 @@ import type { Models } from '../prisma/contract.d.js';
 import { db } from '../prisma/db.js';
 import { isUniqueConstraintViolation, UNIQUE_CONSTRAINT } from '../prisma/unique-constraint.js';
 import { toLocationSummaryDto } from './location-summary.js';
+import { toCreatedAtCursor } from './created-at-cursor.js';
 
 type ItemWithRelationsRow = Scalars<Models.public_Item> & {
   location: LocationSummaryDto | null;
@@ -147,12 +148,6 @@ export async function listItemParentOptions(): Promise<ItemParentSummaryDto[]> {
     .all();
 }
 
-function itemCursor({ afterCreatedAt, afterId }: Pick<ItemLevelQueryInput, 'afterCreatedAt' | 'afterId'>) {
-  return afterCreatedAt !== undefined && afterId !== undefined
-    ? { createdAt: new Date(afterCreatedAt), id: afterId }
-    : null;
-}
-
 export async function listItemParentOptionsPage({
   search, limit, afterCreatedAt, afterId,
 }: ItemParentOptionsPageQueryInput): Promise<ItemParentOptionsPageResponse> {
@@ -161,7 +156,7 @@ export async function listItemParentOptionsPage({
   const searchPattern = search !== undefined ? `%${search}%` : undefined;
   const filtered = searchPattern === undefined ? query : query.where((item) =>
     or(item.sku.like(searchPattern), item.name.like(searchPattern)));
-  const cursor = itemCursor({ afterCreatedAt, afterId });
+  const cursor = toCreatedAtCursor({ afterCreatedAt, afterId });
   const page = cursor
     ? filtered.where((item) => item.createdAt.lte(cursor.createdAt)).cursor(cursor)
     : filtered;
@@ -183,7 +178,7 @@ export async function listItemLevel({
     .where({ parentItemId: parentItemId ?? null })
     .include('childItems', (children) => children.count())
     .orderBy([(item) => item.createdAt.desc(), (item) => item.id.desc()]);
-  const cursor = itemCursor({ afterCreatedAt, afterId });
+  const cursor = toCreatedAtCursor({ afterCreatedAt, afterId });
   const pageQuery = cursor
     ? query.where((item) => item.createdAt.lte(cursor.createdAt)).cursor(cursor)
     : query;

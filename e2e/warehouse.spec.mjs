@@ -248,7 +248,7 @@ test('Stage demo UI enters the shared admin session without sending a password',
     json: new URL(route.request().url()).pathname === '/api/items/level'
       ? { items: [], nextCursor: null } : { items: [] },
   }));
-  await page.route('**/api/stock-moves', (route) => route.fulfill({ json: { stockMoves: [] } }));
+  await page.route('**/api/stock-moves/page**', (route) => route.fulfill({ json: { stockMoves: [], nextCursor: null } }));
   await page.route('**/api/auth/logout', async (route) => {
     signedIn = false;
     await route.fulfill({ json: { ok: true } });

@@ -16,4 +16,5 @@ export const API_PATH = {
   ITEM_LEVEL: '/api/items/level',
   ITEM_PARENT_OPTIONS_PAGE: '/api/items/parent-options/page',
   STOCK_MOVES: '/api/stock-moves',
+  STOCK_MOVES_PAGE: '/api/stock-moves/page',
 } as const;

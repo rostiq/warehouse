@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   DemoStatusResponseSchema, ItemResponseSchema, ItemsResponseSchema, ItemParentOptionsResponseSchema, ItemParentOptionsPageQuerySchema, ItemParentOptionsPageResponseSchema, ItemLevelQuerySchema, ItemLevelResponseSchema, ITEM_LEVEL_PAGE_SIZE,
   LocationResponseSchema, LocationsResponseSchema, OkResponseSchema,
-  StockMoveResponseSchema, StockMovesResponseSchema, UserResponseSchema, UsersResponseSchema,
+  StockMoveResponseSchema, StockMovesResponseSchema, StockMovesPageQuerySchema, StockMovesPageResponseSchema, CURSOR_PAGE_SIZE, UserResponseSchema, UsersResponseSchema,
 } from '../dist/index.js';
 
 const id = '11111111-1111-4111-8111-111111111111';
@@ -85,4 +85,18 @@ test('parent options pagination validates search and complete cursor without acc
   const options = { items: [{ id, sku: item.sku, name: item.name }], nextCursor: { createdAt: timestamp, id } };
   assert.deepEqual(ItemParentOptionsPageResponseSchema.parse(options), options);
   assert.equal(ItemParentOptionsPageResponseSchema.safeParse({ items: [] }).success, false);
+});
+
+test('stock movement history page bounds reads and validates both cursor fields', () => {
+  assert.deepEqual(StockMovesPageQuerySchema.parse({}), { limit: CURSOR_PAGE_SIZE.DEFAULT });
+  assert.deepEqual(StockMovesPageQuerySchema.parse({ limit: '1', afterCreatedAt: timestamp, afterId: id }),
+    { limit: 1, afterCreatedAt: timestamp, afterId: id });
+  for (const invalid of [{ limit: '0' }, { limit: String(CURSOR_PAGE_SIZE.MAX + 1) }, { afterId: id },
+    { afterCreatedAt: timestamp }, { afterId: 'bad', afterCreatedAt: timestamp }, { search: 'anything' }]) {
+    assert.equal(StockMovesPageQuerySchema.safeParse(invalid).success, false);
+  }
+  const page = { stockMoves: [stockMove], nextCursor: { createdAt: timestamp, id } };
+  assert.deepEqual(StockMovesPageResponseSchema.parse(page), page);
+  assert.deepEqual(StockMovesPageResponseSchema.parse({ stockMoves: [], nextCursor: null }), { stockMoves: [], nextCursor: null });
+  assert.equal(StockMovesPageResponseSchema.safeParse({ stockMoves: [] }).success, false);
 });

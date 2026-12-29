@@ -135,35 +135,41 @@ export const ItemsQuerySchema = z.object({
 });
 export type ItemsQueryInput = z.infer<typeof ItemsQuerySchema>;
 
-export const ITEM_LEVEL_PAGE_SIZE = { DEFAULT: 50, MAX: 100 } as const;
-export const ItemLevelCursorSchema = z.object({
+export const CURSOR_PAGE_SIZE = { DEFAULT: 50, MAX: 100 } as const;
+export const ITEM_LEVEL_PAGE_SIZE = CURSOR_PAGE_SIZE;
+export const CreatedAtCursorSchema = z.object({
   createdAt: z.iso.datetime(),
   id: UuidSchema,
 });
-export type ItemLevelCursor = z.infer<typeof ItemLevelCursorSchema>;
+export type CreatedAtCursor = z.infer<typeof CreatedAtCursorSchema>;
+export const ItemLevelCursorSchema = CreatedAtCursorSchema;
+export type ItemLevelCursor = CreatedAtCursor;
 
-const itemCursorQueryFields = {
+const cursorQueryFields = {
   limit: z.string().regex(/^[1-9]\d*$/).transform(Number)
-    .pipe(z.number().int().min(1).max(ITEM_LEVEL_PAGE_SIZE.MAX))
-    .default(ITEM_LEVEL_PAGE_SIZE.DEFAULT),
-  afterCreatedAt: ItemLevelCursorSchema.shape.createdAt.optional(),
-  afterId: ItemLevelCursorSchema.shape.id.optional(),
+    .pipe(z.number().int().min(1).max(CURSOR_PAGE_SIZE.MAX))
+    .default(CURSOR_PAGE_SIZE.DEFAULT),
+  afterCreatedAt: CreatedAtCursorSchema.shape.createdAt.optional(),
+  afterId: CreatedAtCursorSchema.shape.id.optional(),
 };
-const hasCompleteItemCursor = ({ afterCreatedAt, afterId }: { afterCreatedAt?: string; afterId?: string }) =>
+const hasCompleteCursor = ({ afterCreatedAt, afterId }: { afterCreatedAt?: string; afterId?: string }) =>
   (afterCreatedAt === undefined) === (afterId === undefined);
-const itemCursorError = { message: 'Both cursor fields are required together', path: ['afterId'] };
+const cursorError = { message: 'Both cursor fields are required together', path: ['afterId'] };
 
 export const ItemLevelQuerySchema = z.strictObject({
   parentItemId: UuidSchema.optional(),
-  ...itemCursorQueryFields,
-}).refine(hasCompleteItemCursor, itemCursorError);
+  ...cursorQueryFields,
+}).refine(hasCompleteCursor, cursorError);
 export type ItemLevelQueryInput = z.infer<typeof ItemLevelQuerySchema>;
 
 export const ItemParentOptionsPageQuerySchema = z.strictObject({
   search: ItemsQuerySchema.shape.search,
-  ...itemCursorQueryFields,
-}).refine(hasCompleteItemCursor, itemCursorError);
+  ...cursorQueryFields,
+}).refine(hasCompleteCursor, cursorError);
 export type ItemParentOptionsPageQueryInput = z.infer<typeof ItemParentOptionsPageQuerySchema>;
+
+export const StockMovesPageQuerySchema = z.strictObject(cursorQueryFields).refine(hasCompleteCursor, cursorError);
+export type StockMovesPageQueryInput = z.infer<typeof StockMovesPageQuerySchema>;
 
 export const LocationSummaryDtoSchema = z.object({
   id: UuidSchema,
@@ -260,3 +266,8 @@ export type OkResponse = z.infer<typeof OkResponseSchema>;
 
 export const DemoStatusResponseSchema = z.object({ enabled: z.boolean() });
 export type DemoStatusResponse = z.infer<typeof DemoStatusResponseSchema>;
+
+export const StockMovesPageResponseSchema = StockMovesResponseSchema.extend({
+  nextCursor: CreatedAtCursorSchema.nullable(),
+});
+export type StockMovesPageResponse = z.infer<typeof StockMovesPageResponseSchema>;

@@ -61,3 +61,15 @@ test('parent option pages expose search and stable cursor in OpenAPI', () => {
   assert.ok(page.responses['400']);
   assert.ok(document.components.schemas.ItemParentOptionsPageResponse.properties.nextCursor);
 });
+
+test('stock history pages are protected and preserve the existing list endpoint', () => {
+  const document = createOpenApiDocument();
+  const page = document.paths['/stock-moves/page'].get;
+  assert.equal(page.security, undefined);
+  assert.deepEqual(page.parameters.map(({ name }) => name), ['limit', 'afterCreatedAt', 'afterId']);
+  assert.ok(page.responses['400']);
+  assert.ok(page.responses['401']);
+  assert.equal(page.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/StockMovesPageResponse');
+  assert.ok(document.components.schemas.StockMovesPageResponse.properties.nextCursor);
+  assert.ok(document.paths['/stock-moves'].get.responses['200']);
+});

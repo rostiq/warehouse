@@ -11,6 +11,7 @@ import type {
   CreateStockMoveInput,
   ItemsQueryInput,
   ItemLevelCursor,
+  CreatedAtCursor,
   LoginInput,
   UserDto,
 } from '@warehouse/shared';
@@ -25,7 +26,7 @@ import {
   fetchItemLevel,
   fetchItemParentOptionsPage,
   fetchLocations,
-  fetchStockMoves,
+  fetchStockMovesPage,
   loginUser,
   logoutUser,
 } from '@/services/warehouse-api';
@@ -161,9 +162,11 @@ export function useCreateItemMutation() {
 }
 
 export function useStockMovesQuery(enabled: boolean) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: warehouseKeys.stockMoves(),
-    queryFn: fetchStockMoves,
+    queryFn: ({ pageParam, signal }) => fetchStockMovesPage(pageParam, signal),
+    initialPageParam: null as CreatedAtCursor | null,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled,
   });
 }

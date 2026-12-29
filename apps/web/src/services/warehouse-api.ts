@@ -13,7 +13,9 @@ import {
   LocationsResponseSchema,
   OkResponseSchema,
   StockMoveResponseSchema,
-  StockMovesResponseSchema,
+  StockMovesPageResponseSchema,
+  type StockMovesPageResponse,
+  type CreatedAtCursor,
   UserResponseSchema,
   type CreateItemInput,
   type CreateLocationInput,
@@ -106,7 +108,7 @@ export async function fetchItems(
   return data.items;
 }
 
-function appendItemCursor(params: URLSearchParams, cursor: ItemLevelCursor | null) {
+function appendCreatedAtCursor(params: URLSearchParams, cursor: CreatedAtCursor | null) {
   if (cursor) {
     params.set('afterCreatedAt', cursor.createdAt);
     params.set('afterId', cursor.id);
@@ -120,7 +122,7 @@ export async function fetchItemParentOptionsPage(
 ): Promise<ItemParentOptionsPageResponse> {
   const params = new URLSearchParams();
   if (search) params.set('search', search);
-  appendItemCursor(params, cursor);
+  appendCreatedAtCursor(params, cursor);
   const query = params.toString();
   return apiRequest(
     query ? `${API_PATH.ITEM_PARENT_OPTIONS_PAGE}?${query}` : API_PATH.ITEM_PARENT_OPTIONS_PAGE,
@@ -136,7 +138,7 @@ export async function fetchItemLevel(
 ): Promise<ItemLevelResponse> {
   const params = new URLSearchParams();
   if (parentItemId) params.set('parentItemId', parentItemId);
-  appendItemCursor(params, cursor);
+  appendCreatedAtCursor(params, cursor);
   const query = params.toString();
   return apiRequest(
     query ? `${API_PATH.ITEM_LEVEL}?${query}` : API_PATH.ITEM_LEVEL,
@@ -155,9 +157,17 @@ export async function createItem(
   return data.item;
 }
 
-export async function fetchStockMoves(): Promise<StockMoveWithRelationsDto[]> {
-  const data = await apiRequest(API_PATH.STOCK_MOVES, StockMovesResponseSchema);
-  return data.stockMoves;
+export async function fetchStockMovesPage(
+  cursor: CreatedAtCursor | null,
+  signal: AbortSignal,
+): Promise<StockMovesPageResponse> {
+  const params = new URLSearchParams();
+  appendCreatedAtCursor(params, cursor);
+  const query = params.toString();
+  return apiRequest(
+    query ? `${API_PATH.STOCK_MOVES_PAGE}?${query}` : API_PATH.STOCK_MOVES_PAGE,
+    StockMovesPageResponseSchema, { signal },
+  );
 }
 
 export async function createStockMove(
