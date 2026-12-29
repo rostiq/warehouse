@@ -19,7 +19,6 @@ export function WarehousePage({ user }: WarehousePageProps) {
   const [search, setSearch] = useState('');
 
   const locationsQuery = useLocationsQuery(true);
-  const allItemsQuery = useItemsQuery({}, true);
 
   const trimmedSearch = search.trim();
   const filteredItemsQuery = useItemsQuery(
@@ -31,7 +30,6 @@ export function WarehousePage({ user }: WarehousePageProps) {
   );
 
   const locations = locationsQuery.data ?? [];
-  const allItems = allItemsQuery.data ?? [];
   const filteredItems = filteredItemsQuery.data ?? [];
 
   const selectedLocation = locations.find((loc) => loc.id === selectedLocationId) ?? null;
@@ -52,7 +50,6 @@ export function WarehousePage({ user }: WarehousePageProps) {
 
       <ItemsPanel
         items={filteredItems}
-        allItemsForParentPicker={allItems}
         locations={locations}
         selectedLocation={selectedLocation}
         search={search}
