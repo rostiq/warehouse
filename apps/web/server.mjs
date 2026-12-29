@@ -1,4 +1,4 @@
-import { HTTP_SECURITY_HEADERS } from '@warehouse/shared';
+import { HTTP_SECURITY_HEADERS, WEB_CONTENT_SECURITY_POLICY } from '@warehouse/shared';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
@@ -96,6 +96,7 @@ export function createWebServer({
       }
       return;
     }
+    res.setHeader('Content-Security-Policy', WEB_CONTENT_SECURITY_POLICY);
     await serveStatic(req, res, root, path);
   });
 }

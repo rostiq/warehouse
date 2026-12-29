@@ -44,6 +44,7 @@ function send(origin, path, { method = 'GET', headers = {}, body } = {}) {
 }
 
 test('static server serves files, SPA routes and HEAD without a body', async (t) => {
+  const { WEB_CONTENT_SECURITY_POLICY } = await import('@warehouse/shared');
   const origin = await fixture(t);
   const asset = await send(origin, '/assets/app.js');
   assert.equal(asset.status, 200);
@@ -54,6 +55,7 @@ test('static server serves files, SPA routes and HEAD without a body', async (t)
     const response = await send(origin, path);
     assert.equal(response.status, 200);
     assert.equal(response.body, '<html>Warehouse</html>');
+    assert.equal(response.headers['content-security-policy'], WEB_CONTENT_SECURITY_POLICY);
   }
   const head = await send(origin, '/assets/app.js', { method: 'HEAD' });
   assert.equal(head.status, 200);
@@ -87,6 +89,7 @@ test('proxy preserves method, query, body, cookies and origin while filtering co
       'Content-Type': 'application/json',
       'Set-Cookie': ['first=1; HttpOnly', 'second=2; HttpOnly'],
       'Cache-Control': 'no-store',
+      'Content-Security-Policy': "default-src 'none'",
       Connection: 'X-Upstream-Only',
       'X-Upstream-Only': 'remove',
       'X-Frame-Options': 'SAMEORIGIN',
@@ -113,6 +116,7 @@ test('proxy preserves method, query, body, cookies and origin while filtering co
     body,
   });
   assert.equal(response.status, 201);
+  assert.equal(response.headers['content-security-policy'], "default-src 'none'");
   const received = JSON.parse(response.body);
   assert.equal(received.method, 'POST');
   assert.equal(received.url, '/api/items?query=a%2Fb&sort=asc');

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './schema-runtime.js';
 export * from './api-errors.js';
 export * from './http-security.js';
 

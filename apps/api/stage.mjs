@@ -68,11 +68,16 @@ export function registerStageDemo(app, env, { findAdmin, signSessionToken, getSe
   });
 }
 
-export function stageResponseHeaders(env) {
+function isApiPath(path) {
+  return path === '/api' || path.startsWith('/api/');
+}
+
+export function stageResponseHeaders(env, webContentSecurityPolicy) {
   const commit = env.RENDER_GIT_COMMIT;
   const revision = typeof commit === 'string' && commit.length === 40 && /^[a-f0-9]{40}$/.test(commit) ? commit : null;
   return (req, res, next) => {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    if (!isApiPath(req.path)) res.setHeader('Content-Security-Policy', webContentSecurityPolicy);
     if (req.path === '/api/ready') {
       res.setHeader('Cache-Control', 'no-store');
       if (revision) res.setHeader('X-Reservoir-Revision', revision);
@@ -104,17 +109,18 @@ async function start(env) {
   const { createApp } = await import('./dist/app.js');
   const { default: express } = await import('express');
   const { securityHeaders } = await import('./dist/middleware/security.js');
+  const { WEB_CONTENT_SECURITY_POLICY } = await import('@warehouse/shared');
   const api = createApp([...STAGE_ORIGINS]);
   const app = express();
   app.disable('x-powered-by');
   app.use(securityHeaders);
-  app.use(stageResponseHeaders(env));
+  app.use(stageResponseHeaders(env, WEB_CONTENT_SECURITY_POLICY));
   registerStageDemo(app, env, {
     findAdmin: () => db.orm.public.User.select('id', 'email', 'role', 'isActive').where({ email: STAGE_ADMIN_EMAIL }).first(),
     signSessionToken, getSessionCookieOptions, cookieName: SESSION_COOKIE_NAME,
   });
   app.use((req, res, next) => {
-    if (req.path === '/api' || req.path.startsWith('/api/')) return api(req, res, next);
+    if (isApiPath(req.path)) return api(req, res, next);
     next();
   });
   app.use(express.static(webDist, { index: false }));
