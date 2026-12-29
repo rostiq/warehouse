@@ -1,6 +1,7 @@
 export const LOGIN_LIMIT = {
   global: { attempts: 120, windowMs: 60_000 },
   account: { attempts: 10, windowMs: 15 * 60_000 },
+  concurrent: { maxActive: 2, retryAfterSeconds: 1 },
 } as const;
 
 export const API_JSON_BODY_LIMIT_BYTES = 100 * 1024;

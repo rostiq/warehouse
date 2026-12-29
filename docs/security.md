@@ -40,7 +40,7 @@ They are not a distributed rate limiter; the global quota can also temporarily
 affect legitimate users under sustained abuse, and repeated failed attempts can
 temporarily lock an account. For multiple replicas use a shared rate-limit
 store or a verified edge policy. The server does not trust forwarding headers
-for client identity. Password derivation uses asynchronous Node scrypt with the same existing salt:key format and parameters; a missing or malformed stored hash also performs a real derivation before rejection, reducing the obvious account-existence timing difference without claiming constant-time HTTP responses. The global and per-account request limits remain in place.
+for client identity. Password derivation uses asynchronous Node scrypt with the same existing salt:key format and parameters; a missing or malformed stored hash also performs a real derivation before rejection, reducing the obvious account-existence timing difference without claiming constant-time HTTP responses. The global and per-account request limits remain in place. A separate per-process admission cap of two concurrent authentication operations avoids queuing a full burst of expensive derivations on the small instance. Excess work returns 429 with Retry-After: 1 before consuming an account attempt; it still counts toward the global request quota. Slots are released on success, rejection and exceptions.
 
 Authenticated API routes, login and logout reject unsafe browser requests from
 untrusted origins or non-same-origin Fetch Metadata. If browser metadata is

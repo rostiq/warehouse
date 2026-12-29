@@ -93,7 +93,7 @@ export function createOpenApiDocument() {
           200: { ...jsonResponse('Authenticated; sets httpOnly session cookie', 'UserResponse'),
             headers: { 'Set-Cookie': { schema: { type: 'string' } } } },
           ...errors(400, 401, 403, 413, 500),
-          429: { ...jsonResponse('Too many login attempts', 'Error'), headers: { 'Retry-After': { schema: { type: 'integer' } } } },
+          429: { ...jsonResponse('Login attempt or concurrent authentication limit reached', 'Error'), headers: { 'Retry-After': { schema: { type: 'integer' } } } },
         },
       } },
       '/auth/logout': { post: { ...anonymous, summary: 'Clear session cookie', responses: { 200: jsonResponse('Logged out', 'Ok'), ...errors(403, 413) } } },

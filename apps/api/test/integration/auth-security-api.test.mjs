@@ -15,6 +15,7 @@ const origin = 'http://localhost:5173';
 process.env.CORS_ORIGIN = origin;
 
 const { createApp } = await import('../../src/app.ts');
+const { createAuthRouter } = await import('../../src/routes/auth.routes.ts');
 const { db } = await import('../../src/prisma/db.ts');
 const { signSessionToken, SESSION_COOKIE_NAME } = await import('../../src/lib/crypto.ts');
 const { API_JSON_BODY_LIMIT_BYTES, LOGIN_LIMIT } = await import('../../src/lib/security.constants.ts');
@@ -102,4 +103,53 @@ test('auth throttling, CSRF and live account roles are enforced at the HTTP boun
   const logout = await request('/auth/logout', 'POST', undefined, adminCookie, { Origin: origin, 'Sec-Fetch-Site': 'same-origin' });
   assert.equal(logout.status, 200);
   assert.match(logout.headers.get('set-cookie'), /Expires=/i);
+});
+
+
+test('concurrent login admission rejects excess work and releases slots after errors', {timeout: 10_000}, async (t) => {
+  const { default: express } = await import('express');
+  const app = express();
+  const pending = [];
+  const invalid = { ok:false, reason:'invalid_credentials' };
+  let signalStarted;
+  const waitForStart = () => new Promise(resolve => { signalStarted = resolve; });
+  app.use(express.json());
+  app.use('/auth', createAuthRouter(() => new Promise((resolve, reject) => {
+    pending.push({ resolve, reject });
+    signalStarted?.();
+  })));
+  app.use((_error, _req, res, _next) => res.status(500).json({ error: 'test failure' }));
+  const server = app.listen(0, '127.0.0.1');
+  t.after(async () => {
+    pending.forEach(({resolve})=>resolve(invalid));
+    await new Promise((resolve, reject) => {
+      server.close(error => error ? reject(error) : resolve());
+      server.closeAllConnections();
+    });
+  });
+  await once(server, 'listening');
+  const login = email => fetch(`http://127.0.0.1:${server.address().port}/auth/login`, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email,password:'test-password'})
+  });
+  const requests = [];
+  for (let index=0; index<LOGIN_LIMIT.concurrent.maxActive; index++) {
+    const started=waitForStart();
+    requests.push(login(`busy-${index}@example.test`));
+    await started;
+  }
+  assert.equal(pending.length, LOGIN_LIMIT.concurrent.maxActive);
+  const rejected=await login('extra@example.test');
+  assert.equal(rejected.status,429);
+  assert.equal(rejected.headers.get('retry-after'),String(LOGIN_LIMIT.concurrent.retryAfterSeconds));
+  assert.equal(rejected.headers.get('set-cookie'),null);
+  assert.equal(ApiErrorResponseSchema.parse(await rejected.json()).code,API_ERROR_CODE.LOGIN_RATE_LIMITED);
+  const failed=pending.shift();
+  failed.reject(Error('simulated authentication failure'));
+  assert.equal((await requests.shift()).status,500);
+  const started=waitForStart();
+  requests.push(login('extra@example.test'));
+  await started;
+  assert.equal(pending.length,LOGIN_LIMIT.concurrent.maxActive);
+  pending.forEach(({resolve})=>resolve(invalid));
+  assert.deepEqual((await Promise.all(requests)).map(response=>response.status),Array(LOGIN_LIMIT.concurrent.maxActive).fill(401));
 });

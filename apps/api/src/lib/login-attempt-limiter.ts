@@ -12,8 +12,20 @@ function retryAfter(window: AttemptWindow, now: number): number {
 export function createLoginAttemptLimiter(now: () => number = Date.now) {
   let globalWindow: AttemptWindow | undefined;
   const accounts = new Map<string, AttemptWindow>();
+  let active = 0;
 
   return {
+    reserveInFlight(): (() => void) | null {
+      if (active >= LOGIN_LIMIT.concurrent.maxActive) return null;
+      active += 1;
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        active -= 1;
+      };
+    },
+
     reserveGlobal(): number | null {
       const timestamp = now();
       if (!globalWindow || globalWindow.expiresAt <= timestamp) {
