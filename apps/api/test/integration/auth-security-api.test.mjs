@@ -58,6 +58,9 @@ test('auth throttling, CSRF and live account roles are enforced at the HTTP boun
   await error(await request('/locations', 'POST', {}, adminCookie, { 'Sec-Fetch-Site': 'cross-site' }), 403, API_ERROR_CODE.CSRF_REJECTED);
   assert.equal((await request('/auth/me', 'GET', undefined, adminCookie)).status, 200);
 
+  const wrongKnown = await request('/auth/login', 'POST', { ...credentials, password: 'wrong-test-password' });
+  assert.equal(wrongKnown.headers.get('set-cookie'), null);
+  await error(wrongKnown, 401, API_ERROR_CODE.INVALID_CREDENTIALS);
   const unknown = { email: `unknown-${randomUUID()}@example.test`, password: 'wrong-test-password' };
   for (let i = 0; i < LOGIN_LIMIT.account.attempts; i++) {
     await error(await request('/auth/login', 'POST', unknown), 401, API_ERROR_CODE.INVALID_CREDENTIALS);

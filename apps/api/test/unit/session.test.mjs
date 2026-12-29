@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, scryptSync } from 'node:crypto';
 import { getSessionCookieOptions, signSessionToken, verifySessionToken, hashPassword, verifyPassword } from '../../src/lib/crypto.ts';
 
 test('session tokens reject tampering and expired sessions', () => {
@@ -14,7 +14,7 @@ test('session tokens reject tampering and expired sessions', () => {
   assert.equal(verifySessionToken(signSessionToken(id, 'staff', -1)), null);
 });
 
-test('production session cookies are secure and passwords are independently salted', () => {
+test('production session cookies are secure and passwords are independently salted', async () => {
   const previous = process.env.NODE_ENV;
   try {
     process.env.NODE_ENV = 'production';
@@ -28,9 +28,15 @@ test('production session cookies are secure and passwords are independently salt
     else process.env.NODE_ENV = previous;
   }
   const password = 'test-password';
-  const first = hashPassword(password);
-  const second = hashPassword(password);
+  const first = await hashPassword(password);
+  const second = await hashPassword(password);
   assert.notEqual(first, second);
-  assert.equal(verifyPassword(password, first), true);
-  assert.equal(verifyPassword('incorrect', first), false);
+  assert.equal(await verifyPassword(password, first), true);
+  assert.equal(await verifyPassword('incorrect', first), false);
+  assert.equal(await verifyPassword(password, null), false);
+  assert.equal(await verifyPassword(password, first + 'x'), false);
+  assert.equal(await verifyPassword(password, 'malformed'), false);
+  const oldSalt = 'legacy-test-salt';
+  const oldHash = oldSalt + ':' + scryptSync(password, oldSalt, 64).toString('hex');
+  assert.equal(await verifyPassword(password, oldHash), true);
 });
