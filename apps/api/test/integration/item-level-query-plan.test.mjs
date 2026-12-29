@@ -16,6 +16,7 @@ const PAGE_LIMIT = ITEM_LEVEL_PAGE_SIZE.DEFAULT + 1;
 const TABLE = 'item_level_benchmark';
 const BASE_INDEX = 'item_level_benchmark_parent_idx';
 const CANDIDATE_INDEX = 'item_level_benchmark_parent_created_id_idx';
+const ROOT_INDEX = 'item_level_benchmark_root_created_id_idx';
 
 function pageQuery(parentId, cursor) {
   const params = [];
@@ -105,12 +106,23 @@ test('measure sibling pagination over synthetic data with and without composite 
     await client.query(`CREATE INDEX ${CANDIDATE_INDEX} ON pg_temp.${TABLE} ("parentItemId", "createdAt", "id")`);
     await client.query(`ANALYZE pg_temp.${TABLE}`);
 
+    const candidates = [];
     for (const [index, [name, query]] of queries.entries()) {
       const candidate = await sample(query);
+      candidates.push(candidate);
       assert.equal(candidate.ids.length, PAGE_LIMIT);
       assert.deepEqual(candidate.ids, baseline[index].ids, name);
       t.diagnostic(JSON.stringify({ name, rows: ROOT_COUNT + CHILD_COUNT,
         baseline: baseline[index].plan, candidate: candidate.plan }));
+    }
+
+    await client.query(`CREATE INDEX ${ROOT_INDEX} ON pg_temp.${TABLE} ("createdAt", "id") WHERE "parentItemId" IS NULL`);
+    await client.query(`ANALYZE pg_temp.${TABLE}`);
+    for (const [index, [name, query]] of queries.entries()) {
+      const rootPartialIndex = await sample(query);
+      assert.deepEqual(rootPartialIndex.ids, baseline[index].ids, name);
+      t.diagnostic(JSON.stringify({ name, rows: ROOT_COUNT + CHILD_COUNT,
+        composite: candidates[index].plan, rootPartialIndex: rootPartialIndex.plan }));
     }
   } finally {
     try {
