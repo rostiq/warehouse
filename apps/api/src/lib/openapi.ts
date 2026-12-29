@@ -15,6 +15,8 @@ import {
   ItemLevelResponseSchema,
   ItemParentOptionsResponseSchema,
   ItemParentOptionsPageResponseSchema,
+  ItemMoveOptionsPageResponseSchema,
+  ItemMoveOptionResponseSchema,
   CURSOR_PAGE_SIZE,
   ITEM_SEARCH_MAX_LENGTH,
   StockMoveResponseSchema,
@@ -124,6 +126,21 @@ export function createOpenApiDocument() {
           responses: { 200: jsonResponse('Parent item choices page', 'ItemParentOptionsPageResponse'), ...errors(400, 401, 403, 500) },
         },
       },
+      '/items/move-options/page': {
+        get: {
+          summary: 'Page compact stock movement item choices',
+          description: 'Filter by SKU or name; continue with both nextCursor fields.',
+          parameters: [itemSearchParameter, ...cursorParameters],
+          responses: { 200: jsonResponse('Movement choices page', 'ItemMoveOptionsPageResponse'), ...errors(400, 401, 500) },
+        },
+      },
+      '/items/move-options/{id}': {
+        get: {
+          summary: 'Read current stock movement item choice',
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+          responses: { 200: jsonResponse('Movement item choice', 'ItemMoveOptionResponse'), ...errors(400, 401, 404, 500) },
+        },
+      },
       '/items/level': {
         get: {
           summary: 'Page one inventory hierarchy level',
@@ -167,6 +184,8 @@ export function createOpenApiDocument() {
         ItemLevelResponse: schema(ItemLevelResponseSchema),
         ItemParentOptionsResponse: schema(ItemParentOptionsResponseSchema),
         ItemParentOptionsPageResponse: schema(ItemParentOptionsPageResponseSchema),
+        ItemMoveOptionsPageResponse: schema(ItemMoveOptionsPageResponseSchema),
+        ItemMoveOptionResponse: schema(ItemMoveOptionResponseSchema),
         StockMoveResponse: schema(StockMoveResponseSchema),
         StockMovesResponse: schema(StockMovesResponseSchema),
         StockMovesPageResponse: schema(StockMovesPageResponseSchema),

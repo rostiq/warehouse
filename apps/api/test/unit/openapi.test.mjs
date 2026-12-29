@@ -82,3 +82,17 @@ test('body-bearing private operations document bounded JSON requests', () => {
   }
   assert.ok(document.components.schemas.Error.anyOf.some((branch) => branch.properties.code.enum?.includes('REQUEST_TOO_LARGE')));
 });
+
+test('stock movement item choices are a protected bounded projection with ID lookup', () => {
+  const document = createOpenApiDocument();
+  const page = document.paths['/items/move-options/page'].get;
+  const detail = document.paths['/items/move-options/{id}'].get;
+  assert.deepEqual(page.parameters.map(({ name }) => name), ['search', 'limit', 'afterCreatedAt', 'afterId']);
+  assert.equal(page.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/ItemMoveOptionsPageResponse');
+  assert.ok(page.responses['401']);
+  assert.ok(detail.responses['404']);
+  assert.equal(detail.parameters[0].required, true);
+  assert.equal(detail.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/ItemMoveOptionResponse');
+  const properties = document.components.schemas.ItemMoveOptionResponse.properties.item.properties;
+  assert.deepEqual(Object.keys(properties).sort(), ['id', 'locationId', 'name', 'quantity', 'sku', 'unit']);
+});

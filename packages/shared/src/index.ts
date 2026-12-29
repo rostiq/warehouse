@@ -89,6 +89,11 @@ export const ItemDtoSchema = z.object({
 });
 export type ItemDto = z.infer<typeof ItemDtoSchema>;
 
+export const ItemMoveOptionDtoSchema = ItemDtoSchema.pick({
+  id: true, sku: true, name: true, unit: true, quantity: true, locationId: true,
+});
+export type ItemMoveOptionDto = z.infer<typeof ItemMoveOptionDtoSchema>;
+
 export const CreateStockMoveSchema = z
   .object({
     itemId: UuidSchema,
@@ -162,11 +167,16 @@ export const ItemLevelQuerySchema = z.strictObject({
 }).refine(hasCompleteCursor, cursorError);
 export type ItemLevelQueryInput = z.infer<typeof ItemLevelQuerySchema>;
 
-export const ItemParentOptionsPageQuerySchema = z.strictObject({
+export const ItemOptionsPageQuerySchema = z.strictObject({
   search: ItemsQuerySchema.shape.search,
   ...cursorQueryFields,
 }).refine(hasCompleteCursor, cursorError);
+export const ItemParentOptionsPageQuerySchema = ItemOptionsPageQuerySchema;
 export type ItemParentOptionsPageQueryInput = z.infer<typeof ItemParentOptionsPageQuerySchema>;
+
+export const ItemMoveOptionsPageQuerySchema = ItemOptionsPageQuerySchema;
+export type ItemMoveOptionsPageQueryInput = z.infer<typeof ItemMoveOptionsPageQuerySchema>;
+export const ItemMoveOptionParamsSchema = z.object({ id: UuidSchema });
 
 export const StockMovesPageQuerySchema = z.strictObject(cursorQueryFields).refine(hasCompleteCursor, cursorError);
 export type StockMovesPageQueryInput = z.infer<typeof StockMovesPageQuerySchema>;
@@ -271,3 +281,11 @@ export const StockMovesPageResponseSchema = StockMovesResponseSchema.extend({
   nextCursor: CreatedAtCursorSchema.nullable(),
 });
 export type StockMovesPageResponse = z.infer<typeof StockMovesPageResponseSchema>;
+
+export const ItemMoveOptionsPageResponseSchema = z.object({
+  items: z.array(ItemMoveOptionDtoSchema),
+  nextCursor: CreatedAtCursorSchema.nullable(),
+});
+export type ItemMoveOptionsPageResponse = z.infer<typeof ItemMoveOptionsPageResponseSchema>;
+export const ItemMoveOptionResponseSchema = z.object({ item: ItemMoveOptionDtoSchema });
+export type ItemMoveOptionResponse = z.infer<typeof ItemMoveOptionResponseSchema>;

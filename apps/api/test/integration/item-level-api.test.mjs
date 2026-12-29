@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import pg from 'pg';
-import { ItemLevelResponseSchema, ItemsResponseSchema, ItemParentOptionsResponseSchema, ItemParentOptionsPageResponseSchema } from '@warehouse/shared';
+import { ItemLevelResponseSchema, ItemsResponseSchema, ItemParentOptionsResponseSchema, ItemParentOptionsPageResponseSchema, ItemMoveOptionsPageResponseSchema, ItemMoveOptionResponseSchema } from '@warehouse/shared';
 
 const databaseUrl = process.env.WAREHOUSE_TEST_DATABASE_URL;
 assert.ok(databaseUrl, 'Set WAREHOUSE_TEST_DATABASE_URL to a disposable local PostgreSQL database');
@@ -40,6 +40,7 @@ test('item level pages contain only siblings, preserve boundaries and retain leg
   assert.equal((await request('/items/level')).response.status, 401);
   assert.equal((await request('/items/parent-options')).response.status, 401);
   assert.equal((await request('/items/parent-options/page')).response.status, 401);
+  assert.equal((await request('/items/move-options/page')).response.status, 401);
   const login = await request('/auth/login', 'POST', { email: 'admin@warehouse.local', password: 'Admin12345!' });
   assert.equal(login.response.status, 200);
   cookie = login.response.headers.get('set-cookie').split(';')[0];
@@ -133,6 +134,36 @@ test('item level pages contain only siblings, preserve boundaries and retain leg
   for (const query of ['limit=0', 'limit=101', 'afterId=' + root.id, 'search=', 'parentItemId=' + root.id]) {
     assert.equal((await request('/items/parent-options/page?' + query)).response.status, 400);
   }
+  const moveOptions = [];
+  let moveCursor = null;
+  do {
+    const params = new URLSearchParams({ search: suffix, limit: '2' });
+    if (moveCursor) {
+      params.set('afterId', moveCursor.id);
+      params.set('afterCreatedAt', moveCursor.createdAt);
+    }
+    const result = await request('/items/move-options/page?' + params);
+    assert.equal(result.response.status, 200);
+    const page = ItemMoveOptionsPageResponseSchema.parse(result.json);
+    assert.deepEqual(result.json, page);
+    assert.ok(page.items.length > 0 && page.items.length <= 2);
+    moveOptions.push(...page.items);
+    assert.ok(moveOptions.length <= fixtures.length);
+    moveCursor = page.nextCursor;
+  } while (moveCursor);
+  assert.deepEqual(moveOptions.map(({ id }) => id), pagedOptions.map(({ id }) => id));
+  const expected = fixtures.map(({ id, sku, name, unit, quantity, locationId }) => ({ id, sku, name, unit, quantity, locationId }));
+  for (const item of moveOptions) assert.deepEqual(item, expected.find(({ id }) => id === item.id));
+  const detail = await request('/items/move-options/' + grandchild.id);
+  assert.equal(detail.response.status, 200);
+  assert.deepEqual(ItemMoveOptionResponseSchema.parse(detail.json), { item: expected.find(({ id }) => id === grandchild.id) });
+  assert.deepEqual(detail.json, { item: expected.find(({ id }) => id === grandchild.id) });
+  assert.equal((await request('/items/move-options/invalid')).response.status, 400);
+  assert.equal((await request('/items/move-options/' + randomUUID())).response.status, 404);
+  for (const query of ['limit=0', 'limit=101', 'afterId=' + root.id, 'search=', 'parentItemId=' + root.id]) {
+    assert.equal((await request('/items/move-options/page?' + query)).response.status, 400);
+  }
+
   const legacy = await request('/items?' + new URLSearchParams({ locationId, search: suffix }));
   assert.equal(legacy.response.status, 200);
   const items = ItemsResponseSchema.parse(legacy.json).items;

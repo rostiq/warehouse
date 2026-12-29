@@ -1,8 +1,8 @@
 import { Router, type Request, type Response } from 'express';
-import { CreateItemSchema, ItemsQuerySchema, ItemLevelQuerySchema, ItemParentOptionsPageQuerySchema, API_ERROR_CODE, createApiErrorResponse, createValidationErrorResponse } from '@warehouse/shared';
+import { CreateItemSchema, ItemsQuerySchema, ItemLevelQuerySchema, ItemParentOptionsPageQuerySchema, ItemMoveOptionsPageQuerySchema, ItemMoveOptionParamsSchema, API_ERROR_CODE, createApiErrorResponse, createValidationErrorResponse } from '@warehouse/shared';
 import { requireAuth, requireRole } from '../middleware/auth.middleware.js';
 import { validateWithSchema } from '../middleware/validate.js';
-import { createItem, listItems, listItemLevel, listItemParentOptions, listItemParentOptionsPage } from '../services/item.service.js';
+import { createItem, listItems, listItemLevel, listItemParentOptions, listItemParentOptionsPage, listItemMoveOptionsPage, getItemMoveOption } from '../services/item.service.js';
 
 export const itemsRouter = Router();
 
@@ -31,6 +31,29 @@ itemsRouter.get('/parent-options/page', requireRole('admin', 'manager'), async (
 itemsRouter.get('/parent-options', requireRole('admin', 'manager'), async (_req: Request, res: Response): Promise<void> => {
   const items = await listItemParentOptions();
   res.status(200).json({ items });
+});
+
+itemsRouter.get('/move-options/page', async (req: Request, res: Response): Promise<void> => {
+  const validation = validateWithSchema(ItemMoveOptionsPageQuerySchema, req.query);
+  if (!validation.ok) {
+    res.status(400).json(createValidationErrorResponse(validation.error));
+    return;
+  }
+  res.status(200).json(await listItemMoveOptionsPage(validation.data));
+});
+
+itemsRouter.get('/move-options/:id', async (req: Request, res: Response): Promise<void> => {
+  const validation = validateWithSchema(ItemMoveOptionParamsSchema, req.params);
+  if (!validation.ok) {
+    res.status(400).json(createValidationErrorResponse(validation.error));
+    return;
+  }
+  const item = await getItemMoveOption(validation.data.id);
+  if (!item) {
+    res.status(404).json(createApiErrorResponse(API_ERROR_CODE.ITEM_NOT_FOUND));
+    return;
+  }
+  res.status(200).json({ item });
 });
 
 itemsRouter.get('/level', async (req: Request, res: Response): Promise<void> => {

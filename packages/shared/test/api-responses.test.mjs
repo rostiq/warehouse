@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   DemoStatusResponseSchema, ItemResponseSchema, ItemsResponseSchema, ItemParentOptionsResponseSchema, ItemParentOptionsPageQuerySchema, ItemParentOptionsPageResponseSchema, ItemLevelQuerySchema, ItemLevelResponseSchema, ITEM_LEVEL_PAGE_SIZE,
   LocationResponseSchema, LocationsResponseSchema, OkResponseSchema,
+  ItemMoveOptionDtoSchema, ItemMoveOptionResponseSchema, ItemMoveOptionsPageResponseSchema, ItemMoveOptionsPageQuerySchema, ItemMoveOptionParamsSchema,
   StockMoveResponseSchema, StockMovesResponseSchema, StockMovesPageQuerySchema, StockMovesPageResponseSchema, CURSOR_PAGE_SIZE, UserResponseSchema, UsersResponseSchema,
 } from '../dist/index.js';
 
@@ -99,4 +100,19 @@ test('stock movement history page bounds reads and validates both cursor fields'
   assert.deepEqual(StockMovesPageResponseSchema.parse(page), page);
   assert.deepEqual(StockMovesPageResponseSchema.parse({ stockMoves: [], nextCursor: null }), { stockMoves: [], nextCursor: null });
   assert.equal(StockMovesPageResponseSchema.safeParse({ stockMoves: [] }).success, false);
+});
+
+test('movement picker requires a compact projection and bounded complete cursor', () => {
+  const { id, sku, name, unit, quantity, locationId } = item;
+  const option = { id, sku, name, unit, quantity, locationId };
+  assert.deepEqual(ItemMoveOptionDtoSchema.parse(item), option);
+  assert.deepEqual(ItemMoveOptionResponseSchema.parse({ item: option }), { item: option });
+  assert.deepEqual(ItemMoveOptionsPageResponseSchema.parse({ items: [option], nextCursor: null }), { items: [option], nextCursor: null });
+  assert.deepEqual(ItemMoveOptionsPageQuerySchema.parse({}), { limit: CURSOR_PAGE_SIZE.DEFAULT });
+  assert.equal(ItemMoveOptionsPageQuerySchema.parse({ search: ' SKU ', limit: '1' }).search, 'SKU');
+  for (const invalid of [{ limit: '101' }, { afterId: id }, { parentItemId: id }, { search: '' }]) {
+    assert.equal(ItemMoveOptionsPageQuerySchema.safeParse(invalid).success, false);
+  }
+  assert.equal(ItemMoveOptionParamsSchema.safeParse({ id: 'bad' }).success, false);
+  assert.equal(ItemMoveOptionParamsSchema.parse({ id }).id, id);
 });
