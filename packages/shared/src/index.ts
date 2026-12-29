@@ -219,6 +219,9 @@ export type ItemResponse = z.infer<typeof ItemResponseSchema>;
 export const ItemsResponseSchema = z.object({ items: z.array(ItemWithRelationsDtoSchema) });
 export type ItemsResponse = z.infer<typeof ItemsResponseSchema>;
 
+export const ItemParentOptionsResponseSchema = z.object({ items: z.array(ItemParentSummaryDtoSchema) });
+export type ItemParentOptionsResponse = z.infer<typeof ItemParentOptionsResponseSchema>;
+
 export const ItemLevelRowSchema = ItemWithRelationsDtoSchema.extend({
   hasChildren: z.boolean(),
 });

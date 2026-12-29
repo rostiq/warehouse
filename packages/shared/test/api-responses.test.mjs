@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  DemoStatusResponseSchema, ItemResponseSchema, ItemsResponseSchema, ItemLevelQuerySchema, ItemLevelResponseSchema, ITEM_LEVEL_PAGE_SIZE,
+  DemoStatusResponseSchema, ItemResponseSchema, ItemsResponseSchema, ItemParentOptionsResponseSchema, ItemLevelQuerySchema, ItemLevelResponseSchema, ITEM_LEVEL_PAGE_SIZE,
   LocationResponseSchema, LocationsResponseSchema, OkResponseSchema,
   StockMoveResponseSchema, StockMovesResponseSchema, UserResponseSchema, UsersResponseSchema,
 } from '../dist/index.js';
@@ -27,6 +27,7 @@ test('shared API response envelopes accept valid DTOs', () => {
     [UserResponseSchema, { user }], [UsersResponseSchema, { users: [user] }],
     [LocationResponseSchema, { location: locationDto }], [LocationsResponseSchema, { locations: [locationDto] }],
     [ItemResponseSchema, { item }], [ItemsResponseSchema, { items: [item] }],
+    [ItemParentOptionsResponseSchema, { items: [{ id, sku: item.sku, name: item.name }] }],
     [StockMoveResponseSchema, { stockMove }], [StockMovesResponseSchema, { stockMoves: [stockMove] }],
     [OkResponseSchema, { ok: true }], [DemoStatusResponseSchema, { enabled: false }],
   ]) {
@@ -41,6 +42,7 @@ test('invalid DTO fields and response flags are rejected at runtime', () => {
     [UserResponseSchema, { user: { ...user, id: 'not-a-uuid' } }],
     [LocationsResponseSchema, { locations: null }],
     [ItemsResponseSchema, { items: [{ ...item, quantity: '10' }] }],
+    [ItemParentOptionsResponseSchema, { items: [{ id, sku: item.sku }] }],
     [StockMoveResponseSchema, { stockMove: { ...stockMove, performedBy: null } }],
     [OkResponseSchema, { ok: false }], [DemoStatusResponseSchema, { enabled: 'true' }],
   ]) {

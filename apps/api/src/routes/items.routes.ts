@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from 'express';
 import { CreateItemSchema, ItemsQuerySchema, ItemLevelQuerySchema, API_ERROR_CODE, createApiErrorResponse, createValidationErrorResponse } from '@warehouse/shared';
 import { requireAuth, requireRole } from '../middleware/auth.middleware.js';
 import { validateWithSchema } from '../middleware/validate.js';
-import { createItem, listItems, listItemLevel } from '../services/item.service.js';
+import { createItem, listItems, listItemLevel, listItemParentOptions } from '../services/item.service.js';
 
 export const itemsRouter = Router();
 
@@ -16,6 +16,11 @@ itemsRouter.get('/', async (req: Request, res: Response): Promise<void> => {
   }
 
   const items = await listItems(validation.data);
+  res.status(200).json({ items });
+});
+
+itemsRouter.get('/parent-options', requireRole('admin', 'manager'), async (_req: Request, res: Response): Promise<void> => {
+  const items = await listItemParentOptions();
   res.status(200).json({ items });
 });
 

@@ -6,6 +6,7 @@ import {
   ItemLevelQuerySchema,
   ItemLevelResponseSchema,
   ItemsResponseSchema,
+  ItemParentOptionsResponseSchema,
 } from '@warehouse/shared';
 
 const PAGE_SIZE = ITEM_LEVEL_PAGE_SIZE.DEFAULT;
@@ -64,11 +65,16 @@ test.afterAll(async () => {
 test('large inventory startup bounds requests, payload bytes and rendered item rows', async ({ page }) => {
   const { roots, childrenByRoot, all } = buildInventory();
   const fullCatalogBody = JSON.stringify(ItemsResponseSchema.parse({ items: all }));
+  const parentOptionsBody = JSON.stringify(ItemParentOptionsResponseSchema.parse({ items: all }));
   const requests = [];
   await page.route('**/api/auth/me', (route) => route.fulfill({ json: { user } }));
   await page.route('**/api/locations', (route) => route.fulfill({ json: { locations: [locationDto] } }));
   await page.route('**/api/items**', async (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname === '/api/items/parent-options') {
+      requests.push({ path: url.pathname, bytes: Buffer.byteLength(parentOptionsBody) });
+      return route.fulfill({ body: parentOptionsBody, contentType: 'application/json' });
+    }
     if (url.pathname !== '/api/items/level') {
       requests.push({ path: url.pathname, bytes: Buffer.byteLength(fullCatalogBody) });
       return route.fulfill({ body: fullCatalogBody, contentType: 'application/json' });
@@ -122,6 +128,22 @@ test('large inventory startup bounds requests, payload bytes and rendered item r
   await expect(inventory.getByText(roots.at(-1).sku, { exact: true })).toBeAttached();
   expect(requests).toHaveLength(3);
   expect(requests[2]).toMatchObject({ path: '/api/items/level', parent: null, afterId: roots[PAGE_SIZE - 1].id });
+
+  await page.getByRole('button', { name: 'Нова позиція', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const parentPicker = dialog.getByRole('combobox', { name: 'Вкладено у (parentItemId)' });
+  await expect(parentPicker).toBeVisible();
+  await expect.poll(() => requests.filter(({ path }) => path === '/api/items/parent-options').length).toBe(1);
+  await parentPicker.click();
+  const lastChild = childrenByRoot.get(roots.at(-1).id).at(-1);
+  const label = `${lastChild.sku} — ${lastChild.name}`;
+  await page.getByRole('option', { name: label, exact: true }).click();
+  await expect(parentPicker).toContainText(lastChild.sku);
+  const optionsRequest = requests.find(({ path }) => path === '/api/items/parent-options');
+  expect(requests.some(({ path }) => path === '/api/items')).toBe(false);
+  expect(optionsRequest.bytes).toBeLessThan(fullCatalogBytes / 4);
+  console.log(JSON.stringify({ benchmark: 'parent item options', catalogItems: all.length,
+    uncompressedOptionsBytes: optionsRequest.bytes, uncompressedFullCatalogBaselineBytes: fullCatalogBytes }));
 });
 
 test('public landing defers login and authenticated application chunks', async ({ page }) => {

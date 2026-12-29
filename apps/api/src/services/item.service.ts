@@ -139,6 +139,12 @@ export async function listItems(
   return items.map(toItemWithRelationsDto);
 }
 
+export async function listItemParentOptions(): Promise<ItemParentSummaryDto[]> {
+  return db.orm.public.Item.select('id', 'sku', 'name')
+    .orderBy([(item) => item.createdAt.desc(), (item) => item.id.desc()])
+    .all();
+}
+
 export async function listItemLevel({
   parentItemId, limit, afterCreatedAt, afterId,
 }: ItemLevelQueryInput): Promise<ItemLevelResponse> {

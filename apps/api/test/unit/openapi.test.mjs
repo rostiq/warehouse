@@ -40,3 +40,15 @@ test('item level pagination is documented as a protected GET endpoint', () => {
   assert.ok(level.responses['400']);
   assert.ok(level.responses['401']);
 });
+
+test('parent item options describe the minimal protected response', () => {
+  const document = createOpenApiDocument();
+  const options = document.paths['/items/parent-options'].get;
+  assert.equal(options.security, undefined);
+  assert.ok(options.responses['401']);
+  assert.ok(options.responses['403']);
+  assert.equal(options.responses['200'].content['application/json'].schema.$ref,
+    '#/components/schemas/ItemParentOptionsResponse');
+  const item = document.components.schemas.ItemParentOptionsResponse.properties.items.items;
+  assert.deepEqual(Object.keys(item.properties).sort(), ['id', 'name', 'sku']);
+});
