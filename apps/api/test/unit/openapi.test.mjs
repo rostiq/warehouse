@@ -52,3 +52,12 @@ test('parent item options describe the minimal protected response', () => {
   const item = document.components.schemas.ItemParentOptionsResponse.properties.items.items;
   assert.deepEqual(Object.keys(item.properties).sort(), ['id', 'name', 'sku']);
 });
+
+test('parent option pages expose search and stable cursor in OpenAPI', () => {
+  const document = createOpenApiDocument();
+  const page = document.paths['/items/parent-options/page'].get;
+  assert.deepEqual(page.parameters.map(({ name }) => name), ['search', 'limit', 'afterCreatedAt', 'afterId']);
+  assert.equal(page.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/ItemParentOptionsPageResponse');
+  assert.ok(page.responses['400']);
+  assert.ok(document.components.schemas.ItemParentOptionsPageResponse.properties.nextCursor);
+});

@@ -4,8 +4,8 @@ import {
   DemoStatusResponseSchema,
   ItemResponseSchema,
   ItemLevelResponseSchema,
-  ItemParentOptionsResponseSchema,
-  type ItemParentSummaryDto,
+  ItemParentOptionsPageResponseSchema,
+  type ItemParentOptionsPageResponse,
   type ItemLevelCursor,
   type ItemLevelResponse,
   ItemsResponseSchema,
@@ -106,9 +106,27 @@ export async function fetchItems(
   return data.items;
 }
 
-export async function fetchItemParentOptions(signal: AbortSignal): Promise<ItemParentSummaryDto[]> {
-  const data = await apiRequest(API_PATH.ITEM_PARENT_OPTIONS, ItemParentOptionsResponseSchema, { signal });
-  return data.items;
+function appendItemCursor(params: URLSearchParams, cursor: ItemLevelCursor | null) {
+  if (cursor) {
+    params.set('afterCreatedAt', cursor.createdAt);
+    params.set('afterId', cursor.id);
+  }
+}
+
+export async function fetchItemParentOptionsPage(
+  search: string,
+  cursor: ItemLevelCursor | null,
+  signal: AbortSignal,
+): Promise<ItemParentOptionsPageResponse> {
+  const params = new URLSearchParams();
+  if (search) params.set('search', search);
+  appendItemCursor(params, cursor);
+  const query = params.toString();
+  return apiRequest(
+    query ? `${API_PATH.ITEM_PARENT_OPTIONS_PAGE}?${query}` : API_PATH.ITEM_PARENT_OPTIONS_PAGE,
+    ItemParentOptionsPageResponseSchema,
+    { signal },
+  );
 }
 
 export async function fetchItemLevel(
@@ -118,10 +136,7 @@ export async function fetchItemLevel(
 ): Promise<ItemLevelResponse> {
   const params = new URLSearchParams();
   if (parentItemId) params.set('parentItemId', parentItemId);
-  if (cursor) {
-    params.set('afterCreatedAt', cursor.createdAt);
-    params.set('afterId', cursor.id);
-  }
+  appendItemCursor(params, cursor);
   const query = params.toString();
   return apiRequest(
     query ? `${API_PATH.ITEM_LEVEL}?${query}` : API_PATH.ITEM_LEVEL,

@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import {
   CreateItemSchema,
   type LocationDto,
+  type ItemParentSummaryDto,
 } from '@warehouse/shared';
 import { FormDialog } from '@/components/common/FormDialog';
 import { FormDialogActions } from '@/components/common/FormDialogActions';
@@ -14,8 +15,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { getErrorMessage, useFormError } from '@/i18n/errors';
-import { useCreateItemMutation, useItemParentOptionsQuery } from '@/queries/warehouse-queries';
+import { useFormError } from '@/i18n/errors';
+import { useCreateItemMutation } from '@/queries/warehouse-queries';
+import { ParentItemPicker } from './ParentItemPicker';
 
 interface CreateItemModalProps {
   open: boolean;
@@ -24,25 +26,19 @@ interface CreateItemModalProps {
   defaultLocationId: string | null;
 }
 
-const NO_PARENT_ITEM_SENTINEL = '__none__';
-
 export function CreateItemModal({
   open,
   onClose,
   locations,
   defaultLocationId,
 }: CreateItemModalProps) {
-  const { t, language } = useLanguage();
-  const itemsQuery = useItemParentOptionsQuery(open);
-  const allItemsForParentPicker = itemsQuery.data;
+  const { t } = useLanguage();
   const [sku, setSku] = useState('');
   const [name, setName] = useState('');
   const [unit, setUnit] = useState('pcs');
   const [quantity, setQuantity] = useState('0');
   const [locationId, setLocationId] = useState<string>('');
-  const [parentItemId, setParentItemId] = useState<string>(
-    NO_PARENT_ITEM_SENTINEL,
-  );
+  const [parentItem, setParentItem] = useState<ItemParentSummaryDto | null>(null);
   const { formError, setFormError } = useFormError();
 
   const createMutation = useCreateItemMutation();
@@ -55,14 +51,6 @@ export function CreateItemModal({
     return map;
   }, [locations]);
 
-  const itemLabelMap = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const item of allItemsForParentPicker ?? []) {
-      map.set(item.id, `${item.sku} — ${item.name}`);
-    }
-    return map;
-  }, [allItemsForParentPicker]);
-
   const effectiveLocationId =
     locationId || defaultLocationId || locations[0]?.id || '';
 
@@ -72,7 +60,7 @@ export function CreateItemModal({
     setUnit('pcs');
     setQuantity('0');
     setLocationId('');
-    setParentItemId(NO_PARENT_ITEM_SENTINEL);
+    setParentItem(null);
     setFormError(null);
   }
 
@@ -86,8 +74,7 @@ export function CreateItemModal({
       unit,
       quantity: Number(quantity),
       locationId: effectiveLocationId,
-      parentItemId:
-        parentItemId === NO_PARENT_ITEM_SENTINEL ? null : parentItemId,
+      parentItemId: parentItem?.id ?? null,
     });
 
     if (!parsed.success) {
@@ -221,47 +208,8 @@ export function CreateItemModal({
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1">
-            <label className="block text-[11px] text-muted-foreground">
-              {t.parentItem}
-            </label>
-            <Select
-              value={parentItemId}
-              onValueChange={(value) => {
-                setParentItemId(value ?? NO_PARENT_ITEM_SENTINEL);
-              }}
-            >
-              <SelectTrigger className="w-full" aria-label={t.parentItem}>
-                <SelectValue>
-                  {(val: unknown) => {
-                    if (
-                      typeof val !== 'string' ||
-                      val === NO_PARENT_ITEM_SENTINEL
-                    ) {
-                      return t.topLevel;
-                    }
-                    return itemLabelMap.get(val) ?? val;
-                  }}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NO_PARENT_ITEM_SENTINEL}>
-                  {t.topLevel}
-                </SelectItem>
-                {(allItemsForParentPicker ?? []).map((parent) => (
-                  <SelectItem key={parent.id} value={parent.id}>
-                    {parent.sku} — {parent.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {open ? <ParentItemPicker value={parentItem} onChange={setParentItem} /> : null}
         </div>
-        {itemsQuery.isPending ? (
-          <p role="status" className="text-xs text-muted-foreground">{t.loadingItems}</p>
-        ) : itemsQuery.isError ? (
-          <p role="alert" className="text-xs text-destructive">{getErrorMessage(itemsQuery.error, language) ?? t.itemsFailed}</p>
-        ) : null}
         {formError ? (
           <p className="text-xs text-destructive" role="alert">
             {formError}
@@ -269,7 +217,7 @@ export function CreateItemModal({
         ) : null}
         <FormDialogActions
           isPending={createMutation.isPending}
-          submitDisabled={locations.length === 0 || !itemsQuery.isSuccess}
+          submitDisabled={locations.length === 0}
           submitLabel={t.createItem}
         />
       </form>

@@ -7,6 +7,8 @@ import {
   ItemLevelResponseSchema,
   ItemsResponseSchema,
   ItemParentOptionsResponseSchema,
+  ItemParentOptionsPageQuerySchema,
+  ItemParentOptionsPageResponseSchema,
 } from '@warehouse/shared';
 
 const PAGE_SIZE = ITEM_LEVEL_PAGE_SIZE.DEFAULT;
@@ -71,9 +73,22 @@ test('large inventory startup bounds requests, payload bytes and rendered item r
   await page.route('**/api/locations', (route) => route.fulfill({ json: { locations: [locationDto] } }));
   await page.route('**/api/items**', async (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname === '/api/items/parent-options') {
-      requests.push({ path: url.pathname, bytes: Buffer.byteLength(parentOptionsBody) });
-      return route.fulfill({ body: parentOptionsBody, contentType: 'application/json' });
+    if (url.pathname === '/api/items/parent-options/page') {
+      const query = ItemParentOptionsPageQuerySchema.parse(Object.fromEntries(url.searchParams));
+      const matching = query.search
+        ? all.filter((item) => item.sku.includes(query.search) || item.name.includes(query.search))
+        : all;
+      const after = query.afterId ? matching.findIndex((item) => item.id === query.afterId &&
+        item.createdAt === query.afterCreatedAt) : -1;
+      if (query.afterId) expect(after).toBeGreaterThanOrEqual(0);
+      const items = matching.slice(after + 1, after + 1 + query.limit);
+      const last = items.at(-1);
+      const nextCursor = last && after + 1 + items.length < matching.length
+        ? { createdAt: last.createdAt, id: last.id } : null;
+      const body = JSON.stringify(ItemParentOptionsPageResponseSchema.parse({ items, nextCursor }));
+      requests.push({ path: url.pathname, search: query.search ?? '', afterId: query.afterId ?? null,
+        bytes: Buffer.byteLength(body) });
+      return route.fulfill({ body, contentType: 'application/json' });
     }
     if (url.pathname !== '/api/items/level') {
       requests.push({ path: url.pathname, bytes: Buffer.byteLength(fullCatalogBody) });
@@ -133,17 +148,37 @@ test('large inventory startup bounds requests, payload bytes and rendered item r
   const dialog = page.getByRole('dialog');
   const parentPicker = dialog.getByRole('combobox', { name: 'Вкладено у (parentItemId)' });
   await expect(parentPicker).toBeVisible();
-  await expect.poll(() => requests.filter(({ path }) => path === '/api/items/parent-options').length).toBe(1);
+  const optionsRequests = () => requests.filter(({ path }) => path === '/api/items/parent-options/page');
+  await expect.poll(() => optionsRequests().length).toBe(1);
   await parentPicker.click();
+  await expect(page.getByRole('option')).toHaveCount(PAGE_SIZE + 1);
+  await page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: 'Завантажити ще: Вкладено у (parentItemId)', exact: true }).click();
+  await expect.poll(() => optionsRequests().length).toBe(2);
+  expect(optionsRequests()[1]).toMatchObject({ search: '', afterId: all[PAGE_SIZE - 1].id });
+  await parentPicker.click();
+  await expect(page.getByRole('option')).toHaveCount(PAGE_SIZE * 2 + 1);
+  await page.keyboard.press('Escape');
   const lastChild = childrenByRoot.get(roots.at(-1).id).at(-1);
   const label = `${lastChild.sku} — ${lastChild.name}`;
+  const parentSearch = dialog.getByRole('textbox', { name: 'Пошук за SKU або назвою...' });
+  await parentSearch.fill(lastChild.sku);
+  await expect.poll(() => optionsRequests().length).toBe(3);
+  expect(optionsRequests()[2]).toMatchObject({ search: lastChild.sku, afterId: null });
+  await parentPicker.click();
+  await expect(page.getByRole('option')).toHaveCount(2);
   await page.getByRole('option', { name: label, exact: true }).click();
   await expect(parentPicker).toContainText(lastChild.sku);
-  const optionsRequest = requests.find(({ path }) => path === '/api/items/parent-options');
-  expect(requests.some(({ path }) => path === '/api/items')).toBe(false);
-  expect(optionsRequest.bytes).toBeLessThan(fullCatalogBytes / 4);
+  await parentSearch.fill('no-matching-parent');
+  await expect.poll(() => optionsRequests().length).toBe(4);
+  await expect(parentPicker).toContainText(lastChild.sku);
+  expect(requests.some(({ path }) => path === '/api/items' || path === '/api/items/parent-options')).toBe(false);
+  const firstOptionBytes = optionsRequests()[0].bytes;
+  const allOptionBytes = Buffer.byteLength(parentOptionsBody);
+  expect(firstOptionBytes).toBeLessThan(allOptionBytes / 10);
   console.log(JSON.stringify({ benchmark: 'parent item options', catalogItems: all.length,
-    uncompressedOptionsBytes: optionsRequest.bytes, uncompressedFullCatalogBaselineBytes: fullCatalogBytes }));
+    initialOptionRows: PAGE_SIZE, uncompressedOptionsPageBytes: firstOptionBytes,
+    uncompressedAllOptionsBaselineBytes: allOptionBytes, uncompressedFullCatalogBaselineBytes: fullCatalogBytes }));
 });
 
 test('public landing defers login and authenticated application chunks', async ({ page }) => {

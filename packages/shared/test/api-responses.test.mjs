@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  DemoStatusResponseSchema, ItemResponseSchema, ItemsResponseSchema, ItemParentOptionsResponseSchema, ItemLevelQuerySchema, ItemLevelResponseSchema, ITEM_LEVEL_PAGE_SIZE,
+  DemoStatusResponseSchema, ItemResponseSchema, ItemsResponseSchema, ItemParentOptionsResponseSchema, ItemParentOptionsPageQuerySchema, ItemParentOptionsPageResponseSchema, ItemLevelQuerySchema, ItemLevelResponseSchema, ITEM_LEVEL_PAGE_SIZE,
   LocationResponseSchema, LocationsResponseSchema, OkResponseSchema,
   StockMoveResponseSchema, StockMovesResponseSchema, UserResponseSchema, UsersResponseSchema,
 } from '../dist/index.js';
@@ -73,4 +73,16 @@ test('item hierarchy level response carries expansion hints and a nullable curso
   assert.deepEqual(ItemLevelResponseSchema.parse(payload), payload);
   assert.deepEqual(ItemLevelResponseSchema.parse({ items: [], nextCursor: null }), { items: [], nextCursor: null });
   assert.equal(ItemLevelResponseSchema.safeParse({ items: [item], nextCursor: null }).success, false);
+});
+
+test('parent options pagination validates search and complete cursor without accepting hierarchy filters', () => {
+  assert.deepEqual(ItemParentOptionsPageQuerySchema.parse({}), { limit: ITEM_LEVEL_PAGE_SIZE.DEFAULT });
+  assert.deepEqual(ItemParentOptionsPageQuerySchema.parse({ search: ' SKU ', limit: '2' }), { search: 'SKU', limit: 2 });
+  assert.equal(ItemParentOptionsPageQuerySchema.parse({ afterCreatedAt: timestamp, afterId: id }).afterId, id);
+  for (const invalid of [{ search: '' }, { limit: '0' }, { afterId: id }, { afterCreatedAt: timestamp }, { parentItemId: id }]) {
+    assert.equal(ItemParentOptionsPageQuerySchema.safeParse(invalid).success, false);
+  }
+  const options = { items: [{ id, sku: item.sku, name: item.name }], nextCursor: { createdAt: timestamp, id } };
+  assert.deepEqual(ItemParentOptionsPageResponseSchema.parse(options), options);
+  assert.equal(ItemParentOptionsPageResponseSchema.safeParse({ items: [] }).success, false);
 });
