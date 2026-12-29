@@ -213,9 +213,9 @@ test('unfiltered inventory pages roots and expands child levels on demand', asyn
   await page.clock.runFor(100);
   expect(searchRequests()).toHaveLength(0);
   await page.clock.runFor(250);
+  await page.clock.resume();
   await expect(itemRow(leaf)).toBeVisible();
   expect(searchRequests().map((url) => url.searchParams.get('search'))).toEqual([leaf.sku]);
-  await page.clock.resume();
 });
 
 test('normal API exposes no demo route or button', async ({ page }) => {
