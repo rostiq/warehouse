@@ -20,6 +20,18 @@ const { signSessionToken, SESSION_COOKIE_NAME } = await import('../../src/lib/cr
 const { API_JSON_BODY_LIMIT_BYTES, LOGIN_LIMIT } = await import('../../src/lib/security.constants.ts');
 
 test('auth throttling, CSRF and live account roles are enforced at the HTTP boundary', async (t) => {
+  const configuration = { NODE_ENV: process.env.NODE_ENV, SESSION_SECRET: process.env.SESSION_SECRET, JWT_SECRET: process.env.JWT_SECRET };
+  try {
+    process.env.NODE_ENV = 'production';
+    delete process.env.SESSION_SECRET;
+    delete process.env.JWT_SECRET;
+    assert.throws(() => createApp(), /must be configured/);
+  } finally {
+    for (const [key, value] of Object.entries(configuration)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
   const server = createApp().listen(0, '127.0.0.1');
   t.after(async () => {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

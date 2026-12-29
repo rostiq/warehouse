@@ -14,12 +14,14 @@ import { createCsrfGuard, privateApiHeaders, securityHeaders } from './middlewar
 import { requestLog } from './middleware/request-log.js';
 import { db } from './prisma/db.js';
 import { createAuthRouter } from './routes/auth.routes.js';
+import { assertSessionConfiguration } from './lib/crypto.js';
 import { itemsRouter } from './routes/items.routes.js';
 import { locationsRouter } from './routes/locations.routes.js';
 import { stockMovesRouter } from './routes/stock-moves.routes.js';
 import { usersRouter } from './routes/users.routes.js';
 
 export function createApp(additionalOrigins: readonly string[] = []): Express {
+  assertSessionConfiguration();
   const app = express();
   const openApi = createOpenApiDocument();
   app.disable('x-powered-by');

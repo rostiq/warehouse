@@ -62,6 +62,8 @@ responses retain their own headers, including the Swagger policy. Development
 Vite is not subject to the deployed HTML policy. Distributed rate limiting
 remains a separate hardening task.
 
+Production (including isolated Stage) checks the configured session secret at application startup, rather than appearing ready while login is broken. The existing SESSION_SECRET/JWT_SECRET precedence is retained, but whitespace-only/missing values and the known development fallback are rejected in production. No secret is printed or rotated.
+
 Sessions remain signed stateless cookies; logout clears the browser cookie
 but does not revoke an already copied token before its expiry. Account status
 and role are checked against the database on protected requests.
