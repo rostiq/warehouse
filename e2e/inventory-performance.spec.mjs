@@ -10,6 +10,9 @@ import {
   ItemParentOptionsResponseSchema,
   ItemParentOptionsPageQuerySchema,
   ItemParentOptionsPageResponseSchema,
+  StockMovesResponseSchema,
+  StockMovesPageQuerySchema,
+  StockMovesPageResponseSchema,
 } from '@warehouse/shared';
 
 const PAGE_SIZE = ITEM_LEVEL_PAGE_SIZE.DEFAULT;
@@ -245,4 +248,63 @@ test('public landing defers login and authenticated application chunks', async (
   });
   await expect.poll(async () => (await policyViolations(page)).some(({ directive }) => directive.startsWith('script-src'))).toBe(true);
   expect(await page.evaluate(() => window.__warehouseInlineScriptRan)).toBeUndefined();
+});
+
+
+test('large stock history opens one bounded page and retains rows across a failed next page', async ({ page }) => {
+  const moves = Array.from({ length: PAGE_SIZE * 20 }, (_, index) => ({
+    id: uuid(index + 2000), itemId: uuid(index + 4000), fromLocationId: null,
+    toLocationId: location.id, quantity: 1, note: null, performedById: user.id,
+    createdAt: new Date(Date.parse(CREATED_AT) - index * 1000).toISOString(),
+    item: { id: uuid(index + 4000), sku: `MOVE-${index}`, name: `History item ${index}`, unit: 'pcs' },
+    fromLocation: null, toLocation: location, performedBy: user,
+  }));
+  const baselineBytes = Buffer.byteLength(JSON.stringify(StockMovesResponseSchema.parse({ stockMoves: moves })));
+  const requests = [];
+  let failNext = true;
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { user } }));
+  await page.route('**/api/locations', (route) => route.fulfill({ json: { locations: [locationDto] } }));
+  await page.route('**/api/items/level**', (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
+  await page.route('**/api/stock-moves**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname !== '/api/stock-moves/page') {
+      requests.push({ path: url.pathname });
+      return route.fulfill({ json: { stockMoves: moves } });
+    }
+    const query = StockMovesPageQuerySchema.parse(Object.fromEntries(url.searchParams));
+    const after = query.afterId ? moves.findIndex(({ id, createdAt }) => id === query.afterId && createdAt === query.afterCreatedAt) : -1;
+    if (query.afterId) expect(after).toBeGreaterThanOrEqual(0);
+    if (query.afterId && failNext) {
+      return route.fulfill({ status: 500, json: { error: 'History unavailable' } });
+    }
+    const start = after + 1;
+    const stockMoves = moves.slice(start, start + query.limit);
+    const last = stockMoves.at(-1);
+    const nextCursor = last && start + stockMoves.length < moves.length ? { createdAt: last.createdAt, id: last.id } : null;
+    const body = JSON.stringify(StockMovesPageResponseSchema.parse({ stockMoves, nextCursor }));
+    requests.push({ path: url.pathname, afterId: query.afterId ?? null, bytes: Buffer.byteLength(body) });
+    return route.fulfill({ body, contentType: 'application/json' });
+  });
+  await page.goto(`${origin}/app`);
+  const openHistory = page.getByRole('button', { name: 'Журнал рухів запасів', exact: true });
+  await expect(openHistory).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await openHistory.click();
+  const dialog = page.getByRole('dialog', { name: 'Журнал рухів запасів' });
+  const table = dialog.getByRole('table', { name: 'Журнал рухів запасів' });
+  await expect(table.getByRole('row')).toHaveCount(PAGE_SIZE + 1);
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatchObject({ path: '/api/stock-moves/page', afterId: null });
+  expect(requests[0].bytes).toBeLessThan(baselineBytes / 10);
+  await dialog.getByRole('button', { name: 'Завантажити ще', exact: true }).click();
+  const retry = dialog.getByRole('button', { name: 'Спробувати знову', exact: true });
+  await expect(retry).toBeVisible();
+  await expect(table.getByRole('row')).toHaveCount(PAGE_SIZE + 1);
+  failNext = false;
+  await retry.click();
+  await expect(table.getByRole('row')).toHaveCount(PAGE_SIZE * 2 + 1);
+  expect(requests).toHaveLength(2);
+  expect(requests[1]).toMatchObject({ path: '/api/stock-moves/page', afterId: moves[PAGE_SIZE - 1].id });
+  console.log(JSON.stringify({ benchmark: 'synthetic stock history', moves: moves.length,
+    firstPageRows: PAGE_SIZE, uncompressedFirstPageBytes: requests[0].bytes, uncompressedFullHistoryBaselineBytes: baselineBytes }));
 });

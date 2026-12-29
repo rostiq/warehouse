@@ -1,10 +1,11 @@
 import { Router, type Request, type Response } from 'express';
-import { CreateStockMoveSchema, API_ERROR_CODE, createApiErrorResponse, createValidationErrorResponse } from '@warehouse/shared';
+import { CreateStockMoveSchema, StockMovesPageQuerySchema, API_ERROR_CODE, createApiErrorResponse, createValidationErrorResponse } from '@warehouse/shared';
 import { requireAuth, requireRole } from '../middleware/auth.middleware.js';
 import { validateWithSchema } from '../middleware/validate.js';
 import {
   createStockMove,
   listStockMoves,
+  listStockMovesPage,
 } from '../services/stock-move.service.js';
 
 export const stockMovesRouter = Router();
@@ -14,6 +15,15 @@ stockMovesRouter.use(requireAuth);
 stockMovesRouter.get('/', async (_req: Request, res: Response): Promise<void> => {
   const stockMoves = await listStockMoves();
   res.status(200).json({ stockMoves });
+});
+
+stockMovesRouter.get('/page', async (req: Request, res: Response): Promise<void> => {
+  const validation = validateWithSchema(StockMovesPageQuerySchema, req.query);
+  if (!validation.ok) {
+    res.status(400).json(createValidationErrorResponse(validation.error));
+    return;
+  }
+  res.status(200).json(await listStockMovesPage(validation.data));
 });
 
 stockMovesRouter.post(

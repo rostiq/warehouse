@@ -22,12 +22,12 @@ export function StockMoveHistoryModal({
     [t, language],
   );
   const history = useStockMovesQuery(open);
-  const stockMoves = history.data ?? [];
+  const stockMoves = history.data?.pages.flatMap((page) => page.stockMoves) ?? [];
 
   let state: TableState | undefined;
   if (history.isPending) {
     state = { kind: 'loading', message: t.loadingHistory };
-  } else if (history.isError) {
+  } else if (history.isError && !history.data) {
     state = {
       kind: 'error',
       message: getErrorMessage(history.error, language) ?? t.historyFailed,
@@ -64,6 +64,22 @@ export function StockMoveHistoryModal({
           emptyMessage={t.noMoves}
           columns={columns}
         />
+        {history.data && history.isError ? (
+          <div role="alert" className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs text-destructive">
+            <span>{getErrorMessage(history.error, language) ?? t.historyFailed}</span>
+            <Button type="button" size="sm" variant="outline" disabled={history.isFetching}
+              onClick={() => void (history.isFetchNextPageError ? history.fetchNextPage() : history.refetch())}>
+              {t.retry}
+            </Button>
+          </div>
+        ) : history.hasNextPage ? (
+          <div className="mt-2 text-center">
+            <Button type="button" size="sm" variant="outline" disabled={history.isFetching}
+              onClick={() => void history.fetchNextPage()}>
+              {history.isFetchingNextPage ? t.loadingHistory : t.loadMoreItems}
+            </Button>
+          </div>
+        ) : null}
       </div>
     </FormDialog>
   );

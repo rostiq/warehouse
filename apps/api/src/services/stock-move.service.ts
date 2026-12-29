@@ -3,12 +3,15 @@ import type {
   ItemSummaryDto,
   LocationSummaryDto,
   StockMoveWithRelationsDto,
+  StockMovesPageQueryInput,
+  StockMovesPageResponse,
   UserSummaryDto,
 } from '@warehouse/shared';
 import type { Scalars } from '@prisma/orm-postgres/family-contract/types';
 import type { Models } from '../prisma/contract.d.js';
 import { db } from '../prisma/db.js';
 import { toLocationSummaryDto } from './location-summary.js';
+import { toCreatedAtCursor } from './created-at-cursor.js';
 import { calculateStockTransition, type StockTransitionFailureReason } from './stock-move-quantity.js';
 
 type StockMoveWithRelationsRow = Scalars<Models.public_StockMove> & {
@@ -72,8 +75,8 @@ export function toStockMoveWithRelationsDto(
   };
 }
 
-export async function listStockMoves(): Promise<StockMoveWithRelationsDto[]> {
-  const moves = await db.orm.public.StockMove.include('item', (item) =>
+function stockMoveWithRelationsQuery() {
+  return db.orm.public.StockMove.include('item', (item) =>
     item.select('id', 'sku', 'name', 'unit'),
   )
     .include('fromLocation', (loc) => loc.select('id', 'code', 'name', 'type'))
@@ -81,10 +84,27 @@ export async function listStockMoves(): Promise<StockMoveWithRelationsDto[]> {
     .include('performedBy', (user) =>
       user.select('id', 'name', 'email', 'role'),
     )
-    .orderBy((move) => move.createdAt.desc())
-    .all();
+    .orderBy([(move) => move.createdAt.desc(), (move) => move.id.desc()]);
+}
 
+export async function listStockMoves(): Promise<StockMoveWithRelationsDto[]> {
+  const moves = await stockMoveWithRelationsQuery().all();
   return moves.map(toStockMoveWithRelationsDto);
+}
+
+export async function listStockMovesPage({ limit, afterCreatedAt, afterId }: StockMovesPageQueryInput): Promise<StockMovesPageResponse> {
+  const query = stockMoveWithRelationsQuery();
+  const cursor = toCreatedAtCursor({ afterCreatedAt, afterId });
+  const page = cursor
+    ? query.where((move) => move.createdAt.lte(cursor.createdAt)).cursor(cursor)
+    : query;
+  const rows = await page.limit(limit + 1).all();
+  const stockMoves = rows.slice(0, limit).map(toStockMoveWithRelationsDto);
+  const last = stockMoves.at(-1);
+  return {
+    stockMoves,
+    nextCursor: rows.length > limit && last ? { createdAt: last.createdAt, id: last.id } : null,
+  };
 }
 
 export async function createStockMove(

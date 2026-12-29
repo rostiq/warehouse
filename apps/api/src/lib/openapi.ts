@@ -15,10 +15,11 @@ import {
   ItemLevelResponseSchema,
   ItemParentOptionsResponseSchema,
   ItemParentOptionsPageResponseSchema,
-  ITEM_LEVEL_PAGE_SIZE,
+  CURSOR_PAGE_SIZE,
   ITEM_SEARCH_MAX_LENGTH,
   StockMoveResponseSchema,
   StockMovesResponseSchema,
+  StockMovesPageResponseSchema,
   OkResponseSchema,
 } from '@warehouse/shared';
 
@@ -61,15 +62,15 @@ const queryParameters = [
   itemSearchParameter,
 ];
 
-const itemCursorParameters = [
-  { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: ITEM_LEVEL_PAGE_SIZE.MAX, default: ITEM_LEVEL_PAGE_SIZE.DEFAULT } },
+const cursorParameters = [
+  { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: CURSOR_PAGE_SIZE.MAX, default: CURSOR_PAGE_SIZE.DEFAULT } },
   { name: 'afterCreatedAt', in: 'query', description: 'Pair with afterId from nextCursor.', schema: { type: 'string', format: 'date-time' } },
   { name: 'afterId', in: 'query', description: 'Pair with afterCreatedAt from nextCursor.', schema: { type: 'string', format: 'uuid' } },
 ];
 
 const itemLevelParameters = [
   { name: 'parentItemId', in: 'query', description: 'Omit to list roots; set to an item ID to list its direct children.', schema: { type: 'string', format: 'uuid' } },
-  ...itemCursorParameters,
+  ...cursorParameters,
 ];
 
 export function createOpenApiDocument() {
@@ -118,7 +119,7 @@ export function createOpenApiDocument() {
         get: {
           summary: 'Page parent item choices (admin or manager)',
           description: 'Filter by SKU or name; pass both nextCursor fields to continue the same search.',
-          parameters: [itemSearchParameter, ...itemCursorParameters],
+          parameters: [itemSearchParameter, ...cursorParameters],
           responses: { 200: jsonResponse('Parent item choices page', 'ItemParentOptionsPageResponse'), ...errors(400, 401, 403, 500) },
         },
       },
@@ -128,6 +129,14 @@ export function createOpenApiDocument() {
           description: 'Returns roots or direct children, newest first with ID as a tie-breaker. Pass both nextCursor fields to continue the same level. Search and location filters remain on /items.',
           parameters: itemLevelParameters,
           responses: { 200: jsonResponse('Item level', 'ItemLevelResponse'), ...errors(400, 401, 500) },
+        },
+      },
+      '/stock-moves/page': {
+        get: {
+          summary: 'Page stock movement history',
+          description: 'Newest first with ID as a tie-breaker. Pass both nextCursor fields to continue.',
+          parameters: cursorParameters,
+          responses: { 200: jsonResponse('History page', 'StockMovesPageResponse'), ...errors(400, 401, 500) },
         },
       },
       '/stock-moves': {
@@ -159,6 +168,7 @@ export function createOpenApiDocument() {
         ItemParentOptionsPageResponse: schema(ItemParentOptionsPageResponseSchema),
         StockMoveResponse: schema(StockMoveResponseSchema),
         StockMovesResponse: schema(StockMovesResponseSchema),
+        StockMovesPageResponse: schema(StockMovesPageResponseSchema),
         Ok: schema(OkResponseSchema),
         Error: schema(ApiErrorResponseSchema),
       },

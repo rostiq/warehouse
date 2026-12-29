@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
-import { API_ERROR_CODE, ApiErrorResponseSchema, STOCK_MOVE_ERROR, StockMoveWithRelationsDtoSchema, ItemWithRelationsDtoSchema } from '@warehouse/shared';
+import { API_ERROR_CODE, ApiErrorResponseSchema, STOCK_MOVE_ERROR, StockMoveWithRelationsDtoSchema, StockMovesPageResponseSchema, ItemWithRelationsDtoSchema } from '@warehouse/shared';
 
 const databaseUrl = process.env.WAREHOUSE_TEST_DATABASE_URL;
 assert.ok(databaseUrl, 'Set WAREHOUSE_TEST_DATABASE_URL to a disposable local PostgreSQL database');
@@ -49,6 +49,7 @@ test('stock movement API persists valid transactions and rejects invalid ones', 
   assert.equal(openapi.openapi, '3.1.0');
   const unauthorized = await request('/stock-moves', 'GET', undefined, 401, false);
   assert.equal(ApiErrorResponseSchema.parse(unauthorized.json).code, API_ERROR_CODE.AUTH_REQUIRED);
+  await request('/stock-moves/page', 'GET', undefined, 401, false);
   const invalid = await request('/auth/login', 'POST', { email: 'bad', password: '' }, 400, false);
   const validationError = ApiErrorResponseSchema.parse(invalid.json);
   assert.equal(validationError.code, API_ERROR_CODE.VALIDATION_FAILED);
@@ -223,4 +224,37 @@ test('stock movement API persists valid transactions and rejects invalid ones', 
   const hugeStored = (await request('/items?' + new URLSearchParams({ search: hugeItem.sku }))).json.items;
   assert.equal(ItemWithRelationsDtoSchema.parse(hugeStored.find(({ id }) => id === hugeItem.id)).quantity, hugeItem.quantity);
   assert.ok((await request('/stock-moves')).json.stockMoves.every((entry) => entry.itemId !== hugeItem.id));
+
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    await client.query('UPDATE "StockMove" SET "createdAt" = $1 WHERE "itemId" = $2', ['2026-01-01T00:00:00.123Z', item.id]);
+  } finally {
+    await client.end();
+  }
+  for (const query of ['limit=0', 'limit=101', 'afterId=' + item.id, 'afterCreatedAt=2026-01-01T00:00:00Z']) {
+    const result = await request('/stock-moves/page?' + query, 'GET', undefined, 400);
+    assert.equal(ApiErrorResponseSchema.parse(result.json).code, API_ERROR_CODE.VALIDATION_FAILED);
+  }
+  const baseline = (await request('/stock-moves')).json.stockMoves.map((entry) => entry.id);
+  const tied = (await request('/stock-moves')).json.stockMoves.filter((entry) => entry.itemId === item.id);
+  assert.equal(tied.length, 10);
+  assert.deepEqual(tied.map(({ id }) => id), tied.map(({ id }) => id).sort().reverse());
+  const paged = [];
+  let cursor = null;
+  do {
+    const params = new URLSearchParams({ limit: '3' });
+    if (cursor) {
+      params.set('afterCreatedAt', cursor.createdAt);
+      params.set('afterId', cursor.id);
+    }
+    const result = StockMovesPageResponseSchema.parse((await request('/stock-moves/page?' + params)).json);
+    assert.ok(result.stockMoves.length <= 3);
+    paged.push(...result.stockMoves.map(({ id }) => id));
+    cursor = result.nextCursor;
+    assert.ok(paged.length <= baseline.length);
+  } while (cursor);
+  assert.deepEqual(paged, baseline);
+  assert.equal(new Set(paged).size, baseline.length);
+
 });
