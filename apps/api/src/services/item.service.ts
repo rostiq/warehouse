@@ -8,6 +8,9 @@ import type {
   ItemParentSummaryDto,
   ItemParentOptionsPageQueryInput,
   ItemParentOptionsPageResponse,
+  ItemMoveOptionDto,
+  ItemMoveOptionsPageQueryInput,
+  ItemMoveOptionsPageResponse,
 } from '@warehouse/shared';
 import type { Scalars } from '@prisma/orm-postgres/family-contract/types';
 import { and, or } from '@prisma/orm-postgres/orm-client';
@@ -15,7 +18,7 @@ import type { Models } from '../prisma/contract.d.js';
 import { db } from '../prisma/db.js';
 import { isUniqueConstraintViolation, UNIQUE_CONSTRAINT } from '../prisma/unique-constraint.js';
 import { toLocationSummaryDto } from './location-summary.js';
-import { toCreatedAtCursor } from './created-at-cursor.js';
+import { toCreatedAtCursor, toCreatedAtPage } from './created-at-cursor.js';
 import { hasParentItemCycle } from './item-parent-chain.js';
 
 type ItemWithRelationsRow = Scalars<Models.public_Item> & {
@@ -119,14 +122,35 @@ export async function listItemParentOptionsPage({
     ? filtered.where((item) => item.createdAt.lte(cursor.createdAt)).cursor(cursor)
     : filtered;
   const rows = await page.limit(limit + 1).all();
-  const items = rows.slice(0, limit).map(({ id, sku, name }) => ({ id, sku, name }));
-  const last = rows[items.length - 1];
-  return {
-    items,
-    nextCursor: rows.length > limit && last
-      ? { createdAt: last.createdAt.toISOString(), id: last.id }
-      : null,
-  };
+  return toCreatedAtPage(rows, limit, ({ id, sku, name }) => ({ id, sku, name }));
+}
+
+function itemMoveOptionQuery() {
+  return db.orm.public.Item.select('id', 'sku', 'name', 'unit', 'quantity', 'locationId', 'createdAt');
+}
+
+function toMoveOption({ id, sku, name, unit, quantity, locationId }: ItemMoveOptionDto): ItemMoveOptionDto {
+  return { id, sku, name, unit, quantity, locationId };
+}
+
+export async function getItemMoveOption(id: string): Promise<ItemMoveOptionDto | null> {
+  const row = await itemMoveOptionQuery().where({ id }).first();
+  return row ? toMoveOption(row) : null;
+}
+
+export async function listItemMoveOptionsPage({
+  search, limit, afterCreatedAt, afterId,
+}: ItemMoveOptionsPageQueryInput): Promise<ItemMoveOptionsPageResponse> {
+  const query = itemMoveOptionQuery().orderBy([(item) => item.createdAt.desc(), (item) => item.id.desc()]);
+  const searchPattern = search !== undefined ? `%${search}%` : undefined;
+  const filtered = searchPattern === undefined ? query : query.where((item) =>
+    or(item.sku.like(searchPattern), item.name.like(searchPattern)));
+  const cursor = toCreatedAtCursor({ afterCreatedAt, afterId });
+  const page = cursor
+    ? filtered.where((item) => item.createdAt.lte(cursor.createdAt)).cursor(cursor)
+    : filtered;
+  const rows = await page.limit(limit + 1).all();
+  return toCreatedAtPage(rows, limit, toMoveOption);
 }
 
 export async function listItemLevel({
