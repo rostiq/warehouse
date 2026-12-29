@@ -1,4 +1,6 @@
+import { once } from 'node:events';
 import { expect, test } from '@playwright/test';
+import { createWebServer } from '../apps/web/server.mjs';
 import {
   ITEM_LEVEL_PAGE_SIZE,
   ItemLevelQuerySchema,
@@ -41,6 +43,24 @@ function buildInventory() {
   return { roots, childrenByRoot, all: [...roots, ...[...childrenByRoot.values()].flat()] };
 }
 
+let server;
+let origin;
+
+test.beforeAll(async () => {
+  server = createWebServer({ apiOrigin: '' });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  origin = `http://127.0.0.1:${server.address().port}`;
+});
+
+test.afterAll(async () => {
+  if (!server) return;
+  const closed = once(server, 'close');
+  server.close();
+  server.closeAllConnections();
+  await closed;
+});
+
 test('large inventory startup bounds requests, payload bytes and rendered item rows', async ({ page }) => {
   const { roots, childrenByRoot, all } = buildInventory();
   const fullCatalogBody = JSON.stringify(ItemsResponseSchema.parse({ items: all }));
@@ -71,7 +91,7 @@ test('large inventory startup bounds requests, payload bytes and rendered item r
   });
 
   const started = Date.now();
-  await page.goto('/app');
+  await page.goto(`${origin}/app`);
   const inventory = page.getByRole('table', { name: 'Айтеми та вкладеність' });
   const itemRows = inventory.getByRole('row').filter({
     has: page.getByRole('button', { name: 'Рух', exact: true }),
