@@ -2,7 +2,6 @@ import { useLanguage } from '@/i18n/useLanguage';
 import { useMemo, useState } from 'react';
 import {
   CreateItemSchema,
-  type ItemWithRelationsDto,
   type LocationDto,
 } from '@warehouse/shared';
 import { FormDialog } from '@/components/common/FormDialog';
@@ -15,14 +14,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useFormError } from '@/i18n/errors';
-import { useCreateItemMutation } from '@/queries/warehouse-queries';
+import { getErrorMessage, useFormError } from '@/i18n/errors';
+import { useCreateItemMutation, useItemsQuery } from '@/queries/warehouse-queries';
 
 interface CreateItemModalProps {
   open: boolean;
   onClose: () => void;
   locations: readonly LocationDto[];
-  allItemsForParentPicker: readonly ItemWithRelationsDto[];
   defaultLocationId: string | null;
 }
 
@@ -32,10 +30,11 @@ export function CreateItemModal({
   open,
   onClose,
   locations,
-  allItemsForParentPicker,
   defaultLocationId,
 }: CreateItemModalProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const itemsQuery = useItemsQuery({}, open);
+  const allItemsForParentPicker = itemsQuery.data;
   const [sku, setSku] = useState('');
   const [name, setName] = useState('');
   const [unit, setUnit] = useState('pcs');
@@ -58,7 +57,7 @@ export function CreateItemModal({
 
   const itemLabelMap = useMemo(() => {
     const map = new Map<string, string>();
-    for (const item of allItemsForParentPicker) {
+    for (const item of allItemsForParentPicker ?? []) {
       map.set(item.id, `${item.sku} — ${item.name}`);
     }
     return map;
@@ -249,7 +248,7 @@ export function CreateItemModal({
                 <SelectItem value={NO_PARENT_ITEM_SENTINEL}>
                   {t.topLevel}
                 </SelectItem>
-                {allItemsForParentPicker.map((parent) => (
+                {(allItemsForParentPicker ?? []).map((parent) => (
                   <SelectItem key={parent.id} value={parent.id}>
                     {parent.sku} — {parent.name}
                   </SelectItem>
@@ -258,6 +257,11 @@ export function CreateItemModal({
             </Select>
           </div>
         </div>
+        {itemsQuery.isPending ? (
+          <p role="status" className="text-xs text-muted-foreground">{t.loadingItems}</p>
+        ) : itemsQuery.isError ? (
+          <p role="alert" className="text-xs text-destructive">{getErrorMessage(itemsQuery.error, language) ?? t.itemsFailed}</p>
+        ) : null}
         {formError ? (
           <p className="text-xs text-destructive" role="alert">
             {formError}
@@ -265,7 +269,7 @@ export function CreateItemModal({
         ) : null}
         <FormDialogActions
           isPending={createMutation.isPending}
-          submitDisabled={locations.length === 0}
+          submitDisabled={locations.length === 0 || !itemsQuery.isSuccess}
           submitLabel={t.createItem}
         />
       </form>
