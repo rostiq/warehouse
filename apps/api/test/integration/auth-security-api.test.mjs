@@ -91,6 +91,20 @@ test('auth throttling, CSRF and live account roles are enforced at the HTTP boun
   assert.equal(staffLogin.status, 200);
   const staffCookie = staffLogin.headers.get('set-cookie').split(';')[0];
   assert.equal((await request('/items', 'GET', undefined, staffCookie)).status, 200);
+  for (const ambiguous of [
+    adminCookie + '; ' + staffCookie,
+    staffCookie + '; ' + adminCookie,
+    adminCookie + '; ' + adminCookie,
+    adminCookie.replace('.', '%2E'),
+  ]) {
+    const rejected = await request('/auth/me', 'GET', undefined, ambiguous);
+    assert.equal(rejected.headers.get('set-cookie'), null);
+    await error(rejected, 401, API_ERROR_CODE.INVALID_SESSION);
+  }
+  await error(await request('/locations', 'POST', {}, staffCookie + '; ' + adminCookie), 401, API_ERROR_CODE.INVALID_SESSION);
+  assert.equal((await request('/auth/me', 'GET', undefined, 'theme=dark; ' + adminCookie)).status, 200);
+  assert.equal((await request('/auth/me', 'GET', undefined, staffCookie)).status, 200);
+
   await error(await request('/items/parent-options', 'GET', undefined, staffCookie), 403, API_ERROR_CODE.INSUFFICIENT_PERMISSIONS);
   await error(await request('/items/parent-options/page', 'GET', undefined, staffCookie), 403, API_ERROR_CODE.INSUFFICIENT_PERMISSIONS);
   const moveChoices = await request('/items/move-options/page', 'GET', undefined, staffCookie);
