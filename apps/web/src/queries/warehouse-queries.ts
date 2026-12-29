@@ -32,6 +32,8 @@ import {
   logoutUser,
 } from '@/services/warehouse-api';
 
+import { replaceSessionState } from './session-cache';
+
 const AUTH_QUERY_SEGMENT = 'auth';
 const SESSION_QUERY_OPTIONS = { retry: false, staleTime: 60_000 } as const;
 
@@ -49,14 +51,17 @@ export const warehouseKeys = {
   stockMoves: () => [...warehouseKeys.all, 'stock-moves'] as const,
 };
 
-function cacheAuthenticatedUser(queryClient: QueryClient, user: UserDto) {
-  queryClient.setQueryData(warehouseKeys.auth(), user);
+function cacheAuthenticatedUser(queryClient: QueryClient, user: UserDto | null) {
+  return replaceSessionState(queryClient, warehouseKeys.auth(), {
+    queryKey: warehouseKeys.all,
+    predicate: (query) => query.queryKey[1] !== AUTH_QUERY_SEGMENT,
+  }, user);
 }
 
 export function useSessionQuery() {
   return useQuery({
     queryKey: warehouseKeys.auth(),
-    queryFn: fetchCurrentUser,
+    queryFn: ({ signal }) => fetchCurrentUser(signal),
     ...SESSION_QUERY_OPTIONS,
   });
 }
@@ -91,20 +96,14 @@ export function useLogoutMutation() {
 
   return useMutation({
     mutationFn: logoutUser,
-    onSuccess: () => {
-      queryClient.setQueryData(warehouseKeys.auth(), null);
-      queryClient.removeQueries({
-        queryKey: warehouseKeys.all,
-        predicate: (query) => query.queryKey[1] !== AUTH_QUERY_SEGMENT,
-      });
-    },
+    onSuccess: () => cacheAuthenticatedUser(queryClient, null),
   });
 }
 
 export function useLocationsQuery(enabled: boolean) {
   return useQuery({
     queryKey: warehouseKeys.locations(),
-    queryFn: fetchLocations,
+    queryFn: ({ signal }) => fetchLocations(signal),
     enabled,
   });
 }

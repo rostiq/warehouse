@@ -33,9 +33,9 @@ import {
 import { ApiError, apiRequest } from '@/lib/api-client';
 import { API_PATH, HTTP_STATUS } from '@/lib/api.constants';
 
-export async function fetchCurrentUser(): Promise<UserDto | null> {
+export async function fetchCurrentUser(signal?: AbortSignal): Promise<UserDto | null> {
   try {
-    const data = await apiRequest(API_PATH.CURRENT_USER, UserResponseSchema);
+    const data = await apiRequest(API_PATH.CURRENT_USER, UserResponseSchema, { signal });
     return data.user;
   } catch (error: unknown) {
     if (error instanceof ApiError && error.status === HTTP_STATUS.UNAUTHORIZED) {
@@ -78,8 +78,8 @@ export async function logoutUser(): Promise<void> {
   });
 }
 
-export async function fetchLocations(): Promise<LocationDto[]> {
-  const data = await apiRequest(API_PATH.LOCATIONS, LocationsResponseSchema);
+export async function fetchLocations(signal?: AbortSignal): Promise<LocationDto[]> {
+  const data = await apiRequest(API_PATH.LOCATIONS, LocationsResponseSchema, { signal });
   return data.locations;
 }
 
