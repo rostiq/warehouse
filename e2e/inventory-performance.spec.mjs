@@ -10,6 +10,9 @@ import {
   ItemParentOptionsResponseSchema,
   ItemParentOptionsPageQuerySchema,
   ItemParentOptionsPageResponseSchema,
+  ItemMoveOptionsPageQuerySchema,
+  ItemMoveOptionsPageResponseSchema,
+  ItemMoveOptionResponseSchema,
   StockMovesResponseSchema,
   StockMovesPageQuerySchema,
   StockMovesPageResponseSchema,
@@ -201,6 +204,115 @@ test('large inventory startup bounds requests, payload bytes and rendered item r
   console.log(JSON.stringify({ benchmark: 'parent item options', catalogItems: all.length,
     initialOptionRows: PAGE_SIZE, uncompressedOptionsPageBytes: firstOptionBytes,
     uncompressedAllOptionsBaselineBytes: allOptionBytes, uncompressedFullCatalogBaselineBytes: fullCatalogBytes }));
+  expect(await policyViolations(page)).toEqual([]);
+});
+
+test('stock move picker bounds the catalog and refreshes the selected balance', async ({ page }) => {
+  await capturePolicyViolations(page);
+  const { roots, childrenByRoot, all } = buildInventory();
+  const requests = [];
+  const fullCatalog = JSON.stringify(ItemsResponseSchema.parse({ items: all }));
+  const first = roots[0];
+  const rare = all.at(-1);
+  const freshQuantity = 7;
+  let failRare = false;
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { user } }));
+  await page.route('**/api/locations', (route) => route.fulfill({ json: { locations: [locationDto] } }));
+  await page.route('**/api/items**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/items/level') {
+      const query = ItemLevelQuerySchema.parse(Object.fromEntries(url.searchParams));
+      const level = query.parentItemId ? childrenByRoot.get(query.parentItemId) ?? [] : roots;
+      const after = query.afterId ? level.findIndex((item) => item.id === query.afterId) : -1;
+      const items = level.slice(after + 1, after + 1 + query.limit)
+        .map((item) => ({ ...item, hasChildren: childrenByRoot.has(item.id) }));
+      const last = items.at(-1);
+      const nextCursor = last && after + 1 + items.length < level.length
+        ? { createdAt: last.createdAt, id: last.id } : null;
+      return route.fulfill({ json: ItemLevelResponseSchema.parse({ items, nextCursor }) });
+    }
+    if (url.pathname === '/api/items/move-options/page') {
+      const query = ItemMoveOptionsPageQuerySchema.parse(Object.fromEntries(url.searchParams));
+      const matching = all.filter((item) => !query.search ||
+        item.sku.includes(query.search) || item.name.includes(query.search));
+      const after = query.afterId ? matching.findIndex((item) => item.id === query.afterId &&
+        item.createdAt === query.afterCreatedAt) : -1;
+      if (query.afterId) expect(after).toBeGreaterThanOrEqual(0);
+      const items = matching.slice(after + 1, after + 1 + query.limit);
+      const last = items.at(-1);
+      const nextCursor = last && after + 1 + items.length < matching.length
+        ? { createdAt: last.createdAt, id: last.id } : null;
+      const body = JSON.stringify(ItemMoveOptionsPageResponseSchema.parse({ items, nextCursor }));
+      requests.push({ kind: 'page', search: query.search ?? '', afterId: query.afterId ?? null,
+        count: items.length, bytes: Buffer.byteLength(body) });
+      return route.fulfill({ body, contentType: 'application/json' });
+    }
+    if (url.pathname.startsWith('/api/items/move-options/')) {
+      const id = url.pathname.split('/').at(-1);
+      requests.push({ kind: 'exact', id });
+      if (id === rare.id && failRare) {
+        return route.fulfill({ status: 503, json: { error: 'Temporary test error' } });
+      }
+      const item = all.find((entry) => entry.id === id);
+      expect(item).toBeDefined();
+      return route.fulfill({ json: ItemMoveOptionResponseSchema.parse({
+        item: { ...item, quantity: freshQuantity },
+      }) });
+    }
+    requests.push({ kind: 'full' });
+    return route.fulfill({ body: fullCatalog, contentType: 'application/json' });
+  });
+  await page.goto(`${origin}/app`);
+  const inventory = page.getByRole('table', { name: 'Айтеми та вкладеність' });
+  const row = inventory.getByRole('row').filter({ has: page.getByText(first.sku, { exact: true }) });
+  await row.getByRole('button', { name: 'Рух', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const picker = dialog.getByRole('combobox', { name: 'Айтем', exact: true });
+  const search = dialog.getByRole('textbox', { name: 'Пошук за SKU або назвою...' });
+  const submit = dialog.getByRole('button', { name: 'Провести рух', exact: true });
+  const pageRequests = () => requests.filter(({ kind }) => kind === 'page');
+  await expect(picker).toContainText(first.sku);
+  await expect(dialog.locator('#move-qty')).toHaveValue(String(freshQuantity));
+  await expect(submit).toBeEnabled();
+  expect(requests[0]).toEqual({ kind: 'exact', id: first.id });
+  await expect.poll(() => pageRequests().length).toBeGreaterThanOrEqual(1);
+  await picker.click();
+  await expect(page.getByRole('option')).toHaveCount(PAGE_SIZE);
+  await page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: 'Завантажити ще: Айтем', exact: true }).click();
+  await expect.poll(() => pageRequests().some((entry) => entry.afterId === all[PAGE_SIZE - 1].id)).toBe(true);
+  await picker.click();
+  await expect(page.getByRole('option')).toHaveCount(PAGE_SIZE * 2);
+  await page.keyboard.press('Escape');
+  await search.fill(rare.sku);
+  await expect.poll(() => pageRequests().some((entry) => entry.search === rare.sku)).toBe(true);
+  await picker.click();
+  await expect(page.getByRole('option')).toHaveCount(2);
+  failRare = true;
+  await page.getByRole('option', { name: `${rare.sku} — ${rare.name} (1 pcs)`, exact: true }).click();
+  await expect(submit).toBeDisabled();
+  const error = dialog.getByRole('alert').filter({ has: page.getByRole('button', { name: 'Спробувати знову', exact: true }) });
+  await expect(error).toBeVisible();
+  failRare = false;
+  await error.getByRole('button', { name: 'Спробувати знову', exact: true }).click();
+  await expect(dialog.locator('#move-qty')).toHaveValue(String(freshQuantity));
+  await expect(submit).toBeEnabled();
+  await search.fill('no-matching-move-option');
+  await expect.poll(() => pageRequests().some((entry) => entry.search === 'no-matching-move-option')).toBe(true);
+  await expect(picker).toContainText(rare.sku);
+  await expect(picker).toContainText(`(${freshQuantity} pcs)`);
+  await dialog.getByRole('button', { name: 'Скасувати', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Рух запасів', exact: true }).click();
+  await expect(picker).toContainText(first.sku);
+  await expect(submit).toBeEnabled();
+  expect(requests.some(({ kind }) => kind === 'full')).toBe(false);
+  expect(pageRequests().every(({ count }) => count <= PAGE_SIZE)).toBe(true);
+  const firstPage = pageRequests()[0];
+  expect(firstPage.bytes).toBeLessThan(Buffer.byteLength(fullCatalog) / 10);
+  console.log(JSON.stringify({ benchmark: 'stock move picker', catalogItems: all.length,
+    firstPageOptions: firstPage.count, firstPageBytes: firstPage.bytes,
+    fullCatalogBaselineBytes: Buffer.byteLength(fullCatalog) }));
   expect(await policyViolations(page)).toEqual([]);
 });
 
