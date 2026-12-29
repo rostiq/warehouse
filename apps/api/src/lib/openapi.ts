@@ -72,7 +72,8 @@ const cursorParameters = [
 ];
 
 const itemLevelParameters = [
-  { name: 'parentItemId', in: 'query', description: 'Omit to list roots; set to an item ID to list its direct children.', schema: { type: 'string', format: 'uuid' } },
+  { name: 'parentItemId', in: 'query', description: 'Omit to list matching roots; set to a matching item ID to list its matching direct children.', schema: { type: 'string', format: 'uuid' } },
+  ...queryParameters,
   ...cursorParameters,
 ];
 
@@ -144,7 +145,7 @@ export function createOpenApiDocument() {
       '/items/level': {
         get: {
           summary: 'Page one inventory hierarchy level',
-          description: 'Returns roots or direct children, newest first with ID as a tie-breaker. Pass both nextCursor fields to continue the same level. Search and location filters remain on /items.',
+          description: 'Returns matching roots or direct children, newest first with ID as a tie-breaker. A matching item with no matching immediate parent is a root. Keep filters and both nextCursor fields when continuing the same level.',
           parameters: itemLevelParameters,
           responses: { 200: jsonResponse('Item level', 'ItemLevelResponse'), ...errors(400, 401, 500) },
         },

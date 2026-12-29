@@ -51,9 +51,9 @@ test('item level pages contain only siblings, preserve boundaries and retain leg
   assert.equal(setup.response.status, 201);
   const locationId = setup.json.location.id;
 
-  async function create(label, parentItemId) {
+  async function create(label, parentItemId, itemLocationId = locationId) {
     const result = await request('/items', 'POST', {
-      sku: label + '-' + suffix, name: label, unit: 'pcs', quantity: 1, locationId, parentItemId,
+      sku: label + '-' + suffix, name: label, unit: 'pcs', quantity: 1, locationId: itemLocationId, parentItemId,
     });
     assert.equal(result.response.status, 201);
     return result.json.item;
@@ -103,7 +103,7 @@ test('item level pages contain only siblings, preserve boundaries and retain leg
   assert.equal(grandchildren.items[0].hasChildren, false);
   assert.deepEqual(await level({ parentItemId: grandchild.id }), { items: [], nextCursor: null });
 
-  for (const query of ['limit=0', 'limit=101', 'afterId=' + root.id, 'parentItemId=invalid', 'search=A']) {
+  for (const query of ['limit=0', 'limit=101', 'afterId=' + root.id, 'parentItemId=invalid', 'search=', 'locationId=invalid', 'unknown=A']) {
     assert.equal((await request('/items/level?' + query)).response.status, 400);
   }
   const options = await request('/items/parent-options');
@@ -169,4 +169,70 @@ test('item level pages contain only siblings, preserve boundaries and retain leg
   const items = ItemsResponseSchema.parse(legacy.json).items;
   assert.deepEqual(new Set(items.map(({ id }) => id)),
     new Set([root, ...children, grandchild, otherRoot, otherChild].map(({ id }) => id)));
+
+  const otherLocation = await request('/locations', 'POST', {
+    code: 'other-page-' + suffix, name: 'Other pagination fixture', type: 'warehouse',
+  });
+  assert.equal(otherLocation.response.status, 201);
+  const otherLocationId = otherLocation.json.location.id;
+  const tag = 'FILTER-' + suffix.slice(0, 6);
+  const outsideParent = await create(tag + '-outside', undefined, otherLocationId);
+  const promotedByLocation = await create(tag + '-inside-child', outsideParent.id);
+  const withinParent = await create(tag + '-parent');
+  const withinChild = await create(tag + '-child', withinParent.id);
+  await create(tag + '-outside-child', withinParent.id, otherLocationId);
+  const nonMatching = await create('unmatched-intermediate', withinParent.id);
+  const promotedBySearch = await create(tag + '-grandchild', nonMatching.id);
+
+  async function assertFilteredTree(filters) {
+    const old = await request('/items?' + new URLSearchParams(filters));
+    assert.equal(old.response.status, 200);
+    const matched = ItemsResponseSchema.parse(old.json).items;
+    const matchedIds = new Set(matched.map(({ id }) => id));
+    const seen = new Set();
+    const roots = [];
+    const sort = (left, right) => right.createdAt.localeCompare(left.createdAt) || right.id.localeCompare(left.id);
+    async function walk(parentItemId) {
+      const expected = matched.filter((item) => parentItemId
+        ? item.parentItemId === parentItemId
+        : item.parentItemId === null || !matchedIds.has(item.parentItemId)).sort(sort);
+      const actual = [];
+      let cursor = null;
+      do {
+        const params = { ...filters, limit: '2', ...(parentItemId ? { parentItemId } : {}),
+          ...(cursor ? { afterCreatedAt: cursor.createdAt, afterId: cursor.id } : {}) };
+        const page = await level(params);
+        assert.ok(page.items.length <= 2);
+        actual.push(...page.items);
+        assert.ok(actual.length <= expected.length, 'filtered cursor must not repeat items');
+        cursor = page.nextCursor;
+      } while (cursor);
+      assert.deepEqual(actual.map(({ id }) => id), expected.map(({ id }) => id));
+      for (const item of actual) {
+        assert.ok(!seen.has(item.id), 'each match appears exactly once');
+        seen.add(item.id);
+        if (!parentItemId) roots.push(item.id);
+        assert.deepEqual(item, {
+          ...matched.find(({ id }) => id === item.id),
+          hasChildren: matched.some(({ parentItemId: parent }) => parent === item.id),
+        });
+        if (item.hasChildren) await walk(item.id);
+      }
+    }
+    await walk(undefined);
+    assert.deepEqual(seen, matchedIds);
+    return roots;
+  }
+  const locationRoots = await assertFilteredTree({ locationId });
+  assert.ok(locationRoots.includes(promotedByLocation.id));
+  const searchRoots = await assertFilteredTree({ search: tag });
+  assert.ok(searchRoots.includes(promotedBySearch.id));
+  assert.ok(!searchRoots.includes(promotedByLocation.id));
+  const combinedRoots = await assertFilteredTree({ locationId, search: tag });
+  assert.ok(combinedRoots.includes(promotedByLocation.id) && combinedRoots.includes(promotedBySearch.id));
+  assert.ok(!combinedRoots.includes(withinChild.id));
+  assert.deepEqual(await level({ locationId, search: tag, parentItemId: outsideParent.id }), { items: [], nextCursor: null });
+  assert.deepEqual(await level({ locationId, search: tag, parentItemId: nonMatching.id }), { items: [], nextCursor: null });
+  assert.deepEqual(await level({ locationId, search: tag.toLowerCase() }), { items: [], nextCursor: null });
+
 });

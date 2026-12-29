@@ -34,7 +34,7 @@ test('item level pagination is documented as a protected GET endpoint', () => {
   const document = createOpenApiDocument();
   const level = document.paths['/items/level'].get;
   assert.equal(level.security, undefined);
-  assert.deepEqual(level.parameters.map((parameter) => parameter.name), ['parentItemId', 'limit', 'afterCreatedAt', 'afterId']);
+  assert.deepEqual(level.parameters.map((parameter) => parameter.name), ['parentItemId', 'locationId', 'search', 'limit', 'afterCreatedAt', 'afterId']);
   assert.equal(level.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/ItemLevelResponse');
   assert.ok(document.components.schemas.ItemLevelResponse.properties.nextCursor);
   assert.ok(level.responses['400']);
