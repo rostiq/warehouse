@@ -40,7 +40,7 @@ They are not a distributed rate limiter; the global quota can also temporarily
 affect legitimate users under sustained abuse, and repeated failed attempts can
 temporarily lock an account. For multiple replicas use a shared rate-limit
 store or a verified edge policy. The server does not trust forwarding headers
-for client identity.
+for client identity. Password derivation uses asynchronous Node scrypt with the same existing salt:key format and parameters; a missing or malformed stored hash also performs a real derivation before rejection, reducing the obvious account-existence timing difference without claiming constant-time HTTP responses. The global and per-account request limits remain in place.
 
 Authenticated API routes, login and logout reject unsafe browser requests from
 untrusted origins or non-same-origin Fetch Metadata. If browser metadata is

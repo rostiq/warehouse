@@ -1,7 +1,7 @@
 import {
   createHmac,
   randomBytes,
-  scryptSync,
+  scrypt,
   timingSafeEqual,
 } from 'node:crypto';
 import type { CookieOptions } from 'express';
@@ -11,6 +11,9 @@ export const SESSION_COOKIE_NAME = 'warehouse_session';
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 
 const SCRYPT_KEY_LENGTH = 64;
+const PASSWORD_SALT_BYTES = 16;
+const MISSING_PASSWORD_SALT = "missing-user-verification";
+const MISSING_PASSWORD_KEY = Buffer.alloc(SCRYPT_KEY_LENGTH);
 const DEV_FALLBACK_SECRET =
   'dev-only-warehouse-session-secret-do-not-use-in-production';
 
@@ -38,33 +41,36 @@ function getSessionSecret(): string {
   return DEV_FALLBACK_SECRET;
 }
 
-export function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString('hex');
-  const derivedKey = scryptSync(password, salt, SCRYPT_KEY_LENGTH).toString(
-    'hex',
-  );
-  return `${salt}:${derivedKey}`;
+function derivePassword(password: string, salt: string): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    scrypt(password, salt, SCRYPT_KEY_LENGTH, (error, key) => {
+      if (error) reject(error);
+      else resolve(key);
+    });
+  });
 }
 
-export function verifyPassword(password: string, storedHash: string): boolean {
-  const parts = storedHash.split(':');
-  if (parts.length !== 2) {
-    return false;
-  }
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(PASSWORD_SALT_BYTES).toString('hex');
+  const derivedKey = await derivePassword(password, salt);
+  return `${salt}:${derivedKey.toString('hex')}`;
+}
 
+function parsePasswordHash(storedHash: string | null) {
+  const parts = storedHash?.split(':') ?? [];
   const [salt, keyHex] = parts;
-  if (!salt || !keyHex) {
-    return false;
+  if (parts.length !== 2 || !salt || !keyHex ||
+      keyHex.length !== SCRYPT_KEY_LENGTH * 2 || !/^[a-f0-9]+$/i.test(keyHex)) {
+    return null;
   }
+  return { salt, key: Buffer.from(keyHex, 'hex') };
+}
 
-  const storedBuffer = Buffer.from(keyHex, 'hex');
-  const derivedBuffer = scryptSync(password, salt, SCRYPT_KEY_LENGTH);
-
-  if (storedBuffer.length !== derivedBuffer.length) {
-    return false;
-  }
-
-  return timingSafeEqual(storedBuffer, derivedBuffer);
+export async function verifyPassword(password: string, storedHash: string | null): Promise<boolean> {
+  const stored = parsePasswordHash(storedHash);
+  const derived = await derivePassword(password, stored?.salt ?? MISSING_PASSWORD_SALT);
+  const matches = timingSafeEqual(stored?.key ?? MISSING_PASSWORD_KEY, derived);
+  return stored !== null && matches;
 }
 
 export function signSessionToken(

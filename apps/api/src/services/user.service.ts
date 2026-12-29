@@ -34,12 +34,8 @@ export async function authenticateUser(
   password: string,
 ): Promise<AuthenticateUserResult> {
   const user = await db.orm.public.User.where({ email }).first();
-  if (!user) {
-    return { ok: false, reason: 'invalid_credentials' };
-  }
-
-  const passwordValid = verifyPassword(password, user.passwordHash);
-  if (!passwordValid) {
+  const passwordValid = await verifyPassword(password, user?.passwordHash ?? null);
+  if (!user || !passwordValid) {
     return { ok: false, reason: 'invalid_credentials' };
   }
 
@@ -85,7 +81,7 @@ export async function createUser(
     const created = await db.orm.public.User.select(...USER_PUBLIC_FIELDS).create({
       email: input.email,
       name: input.name,
-      passwordHash: hashPassword(input.password),
+      passwordHash: await hashPassword(input.password),
       role: input.role,
       isActive: input.isActive,
     });

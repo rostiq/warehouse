@@ -103,7 +103,7 @@ async function start(env) {
   if (!existing) {
     await db.orm.public.User.select('id').create({
       email, name: 'Stage Admin', role: 'admin', isActive: true,
-      passwordHash: hashPassword(env.STAGE_ADMIN_PASSWORD),
+      passwordHash: await hashPassword(env.STAGE_ADMIN_PASSWORD),
     });
   }
   const { createApp } = await import('./dist/app.js');
