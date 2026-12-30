@@ -1,118 +1,110 @@
-import { createServer, request as httpRequest } from 'node:http';
-import { request as httpsRequest } from 'node:https';
+import { HTTP_SECURITY_HEADERS, WEB_CONTENT_SECURITY_POLICY } from '@warehouse/shared';
+import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { CONTENT_TYPES, MISSING_FILE_CODES, WEB_SERVER_DEFAULTS } from './server.constants.mjs';
+import { parseApiOrigin, proxyToApi } from './server-proxy.mjs';
 
-const distDir = resolve(fileURLToPath(new URL('./dist', import.meta.url)));
-const port = Number(process.env.PORT ?? 4173);
-const host = '0.0.0.0';
-const apiOrigin = process.env.API_ORIGIN ?? '';
+const defaultDistDir = fileURLToPath(new URL('./dist', import.meta.url));
 
-const contentTypes = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-  '.webp': 'image/webp',
-  '.ico': 'image/x-icon',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-  '.txt': 'text/plain; charset=utf-8',
-};
+function parsePath(target) {
+  if (!target?.startsWith('/') || target.startsWith('//') || /[^\x21-\x7e]|#/.test(target)) return null;
+  const rawPath = target.split('?')[0];
+  if (/%2f|%5c/i.test(rawPath)) return null;
 
-function resolveFilePath(urlPath) {
-  const decoded = decodeURIComponent(urlPath.split('?')[0] ?? '/');
-  const relative = decoded === '/' ? '/index.html' : decoded;
-  const filePath = resolve(distDir, `.${relative}`);
-  if (filePath !== distDir && !filePath.startsWith(`${distDir}${sep}`)) {
+  try {
+    const path = decodeURIComponent(rawPath);
+    if (/[\\\x00-\x1f\x7f]/.test(path) || path.split('/').some((part) => part === '.' || part === '..')) {
+      return null;
+    }
+    return path;
+  } catch {
     return null;
   }
-  return filePath;
 }
 
-async function sendFile(res, filePath) {
+function sendText(res, status, message, headers = {}) {
+  res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8', ...headers });
+  res.end(message);
+}
+
+async function sendFile(req, res, filePath) {
   const body = await readFile(filePath);
-  const type =
-    contentTypes[extname(filePath).toLowerCase()] ??
-    'application/octet-stream';
-  res.writeHead(200, { 'Content-Type': type });
-  res.end(body);
+  const type = CONTENT_TYPES[extname(filePath).toLowerCase()] ?? 'application/octet-stream';
+  res.writeHead(200, { 'Content-Type': type, 'Content-Length': body.length });
+  res.end(req.method === 'HEAD' ? undefined : body);
 }
 
-function proxyToApi(req, res) {
-  if (!apiOrigin) {
-    res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ error: 'API_ORIGIN is not configured' }));
+async function serveStatic(req, res, distDir, path) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    req.resume();
+    sendText(res, 405, 'Method not allowed', { Allow: 'GET, HEAD' });
     return;
   }
 
-  let target;
+  const filePath = resolve(distDir, `.${path === '/' ? '/index.html' : path}`);
+  if (filePath !== distDir && !filePath.startsWith(`${distDir}${sep}`)) {
+    sendText(res, 400, 'Bad request');
+    return;
+  }
+
   try {
-    target = new URL(req.url ?? '/', apiOrigin);
-  } catch {
-    res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ error: 'Invalid API_ORIGIN' }));
-    return;
-  }
-
-  const requestFn = target.protocol === 'https:' ? httpsRequest : httpRequest;
-  const proxyReq = requestFn(
-    {
-      protocol: target.protocol,
-      hostname: target.hostname,
-      port: target.port || (target.protocol === 'https:' ? 443 : 80),
-      method: req.method,
-      path: `${target.pathname}${target.search}`,
-      headers: { ...req.headers, host: target.host },
-    },
-    (proxyRes) => {
-      res.writeHead(proxyRes.statusCode ?? 502, proxyRes.headers);
-      proxyRes.pipe(res);
-    },
-  );
-
-  proxyReq.on('error', () => {
-    if (!res.headersSent) {
-      res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
+    await sendFile(req, res, filePath);
+  } catch (error) {
+    if (!MISSING_FILE_CODES.has(error.code)) {
+      sendText(res, 500, 'Internal server error');
+      return;
     }
-    res.end(JSON.stringify({ error: 'Bad gateway' }));
-  });
-
-  req.pipe(proxyReq);
-}
-
-const server = createServer(async (req, res) => {
-  if ((req.url ?? '').startsWith('/api')) {
-    proxyToApi(req, res);
-    return;
-  }
-
-  const filePath = resolveFilePath(req.url ?? '/');
-  if (!filePath) {
-    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Bad request');
-    return;
-  }
-
-  try {
-    await sendFile(res, filePath);
-  } catch {
+    if (extname(path) || path.startsWith('/assets/')) {
+      sendText(res, 404, 'Not found');
+      return;
+    }
     try {
-      await sendFile(res, resolve(distDir, 'index.html'));
-    } catch {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('Not found');
+      await sendFile(req, res, resolve(distDir, 'index.html'));
+    } catch (fallbackError) {
+      const missing = MISSING_FILE_CODES.has(fallbackError.code);
+      sendText(res, missing ? 404 : 500, missing ? 'Not found' : 'Internal server error');
     }
   }
-});
+}
 
-server.listen(port, host, () => {
-  console.log(`Warehouse Web listening on http://${host}:${port}`);
-});
+export function createWebServer({
+  distDir = defaultDistDir,
+  apiOrigin = process.env.API_ORIGIN ?? '',
+  upstreamTimeout = WEB_SERVER_DEFAULTS.upstreamTimeout,
+} = {}) {
+  const root = resolve(distDir);
+  const origin = parseApiOrigin(apiOrigin);
+  return createServer({
+    headersTimeout: WEB_SERVER_DEFAULTS.headersTimeout,
+    requestTimeout: WEB_SERVER_DEFAULTS.requestTimeout,
+  }, async (req, res) => {
+    for (const [name, value] of Object.entries(HTTP_SECURITY_HEADERS)) res.setHeader(name, value);
+    const path = parsePath(req.url);
+    if (!path) {
+      req.resume();
+      sendText(res, 400, 'Bad request');
+      return;
+    }
+    if (path === '/api' || path.startsWith('/api/')) {
+      try {
+        proxyToApi(req, res, origin, upstreamTimeout);
+      } catch {
+        req.resume();
+        sendText(res, 502, 'Bad gateway');
+      }
+      return;
+    }
+    res.setHeader('Content-Security-Policy', WEB_CONTENT_SECURITY_POLICY);
+    await serveStatic(req, res, root, path);
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const port = Number(process.env.PORT ?? WEB_SERVER_DEFAULTS.port);
+  const host = WEB_SERVER_DEFAULTS.host;
+  createWebServer().listen(port, host, () => {
+    console.log(`Warehouse Web listening on http://${host}:${port}`);
+  });
+}

@@ -2,7 +2,10 @@ import type { CreateUserInput, UserDto } from '@warehouse/shared';
 import type { Scalars } from '@prisma/orm-postgres/family-contract/types';
 import type { Models } from '../prisma/contract.d.js';
 import { db } from '../prisma/db.js';
+import { isUniqueConstraintViolation, UNIQUE_CONSTRAINT } from '../prisma/unique-constraint.js';
 import { hashPassword, verifyPassword } from '../lib/crypto.js';
+
+const USER_PUBLIC_FIELDS = ['id', 'email', 'name', 'role', 'isActive', 'createdAt', 'updatedAt'] as const;
 
 type UserRowWithoutPassword = Omit<Scalars<Models.public_User>, 'passwordHash'>;
 
@@ -31,12 +34,8 @@ export async function authenticateUser(
   password: string,
 ): Promise<AuthenticateUserResult> {
   const user = await db.orm.public.User.where({ email }).first();
-  if (!user) {
-    return { ok: false, reason: 'invalid_credentials' };
-  }
-
-  const passwordValid = verifyPassword(password, user.passwordHash);
-  if (!passwordValid) {
+  const passwordValid = await verifyPassword(password, user?.passwordHash ?? null);
+  if (!user || !passwordValid) {
     return { ok: false, reason: 'invalid_credentials' };
   }
 
@@ -48,15 +47,7 @@ export async function authenticateUser(
 }
 
 export async function getActiveUserById(id: string): Promise<UserDto | null> {
-  const user = await db.orm.public.User.select(
-    'id',
-    'email',
-    'name',
-    'role',
-    'isActive',
-    'createdAt',
-    'updatedAt',
-  )
+  const user = await db.orm.public.User.select(...USER_PUBLIC_FIELDS)
     .where({ id })
     .first();
 
@@ -68,15 +59,7 @@ export async function getActiveUserById(id: string): Promise<UserDto | null> {
 }
 
 export async function listUsers(): Promise<UserDto[]> {
-  const users = await db.orm.public.User.select(
-    'id',
-    'email',
-    'name',
-    'role',
-    'isActive',
-    'createdAt',
-    'updatedAt',
-  )
+  const users = await db.orm.public.User.select(...USER_PUBLIC_FIELDS)
     .orderBy((u) => u.createdAt.asc())
     .all();
 
@@ -94,21 +77,20 @@ export async function createUser(
     return { ok: false, reason: 'email_taken' };
   }
 
-  const created = await db.orm.public.User.select(
-    'id',
-    'email',
-    'name',
-    'role',
-    'isActive',
-    'createdAt',
-    'updatedAt',
-  ).create({
-    email: input.email,
-    name: input.name,
-    passwordHash: hashPassword(input.password),
-    role: input.role,
-    isActive: input.isActive,
-  });
+  try {
+    const created = await db.orm.public.User.select(...USER_PUBLIC_FIELDS).create({
+      email: input.email,
+      name: input.name,
+      passwordHash: await hashPassword(input.password),
+      role: input.role,
+      isActive: input.isActive,
+    });
 
-  return { ok: true, user: toUserDto(created) };
+    return { ok: true, user: toUserDto(created) };
+  } catch (error: unknown) {
+    if (isUniqueConstraintViolation(error, UNIQUE_CONSTRAINT.USER_EMAIL)) {
+      return { ok: false, reason: 'email_taken' };
+    }
+    throw error;
+  }
 }

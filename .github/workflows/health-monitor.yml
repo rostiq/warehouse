@@ -1,0 +1,39 @@
+name: Warehouse availability monitor
+
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: warehouse-availability-monitor
+  cancel-in-progress: false
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Probe API and manage incident
+        uses: actions/github-script@v7
+        env:
+          CHECK_READINESS: ${{ vars.WAREHOUSE_MONITOR_READINESS }}
+        with:
+          script: |
+            const { monitorUrls, probeHealth, notifyIncident } = require('./scripts/health-monitor.cjs');
+            const urls = monitorUrls(process.env.CHECK_READINESS === 'true');
+            const results = await Promise.all(urls.map(async url => ({ url, result: await probeHealth(url) })));
+            for (const entry of results) core.info(JSON.stringify(entry));
+            await core.summary
+              .addHeading('Warehouse availability')
+              .addTable([[{data:'Endpoint',header:true},{data:'Status',header:true},{data:'Attempts',header:true}],
+                ...results.map(({url,result}) => [url, result.ok ? 'Healthy' : 'Unavailable', String(result.attempts)])])
+              .write();
+            const healthy = await notifyIncident({ github, context, results });
+            if (!healthy) core.setFailed('Warehouse availability check failed after retries');

@@ -917,6 +917,15 @@
                 },
                 {
                   "columns": [
+                    "createdAt",
+                    "id"
+                  ],
+                  "name": "Item_created_id_idx_3855cff1",
+                  "prefix": "Item_created_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "locationId"
                   ],
                   "name": "Item_locationId_idx_7aae3038",
@@ -930,6 +939,26 @@
                   "name": "Item_parentItemId_idx_58348ae6",
                   "prefix": "Item_parentItemId_idx",
                   "unique": false
+                },
+                {
+                  "columns": [
+                    "parentItemId",
+                    "createdAt",
+                    "id"
+                  ],
+                  "name": "Item_parent_created_id_idx_ea3afba5",
+                  "prefix": "Item_parent_created_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "createdAt",
+                    "id"
+                  ],
+                  "name": "Item_root_created_id_idx_18522f49",
+                  "prefix": "Item_root_created_id_idx",
+                  "unique": false,
+                  "where": "\"parentItemId\" IS NULL"
                 }
               ],
               "primaryKey": {
@@ -1199,6 +1228,15 @@
               "indexes": [
                 {
                   "columns": [
+                    "createdAt",
+                    "id"
+                  ],
+                  "name": "StockMove_created_id_idx_3855cff1",
+                  "prefix": "StockMove_created_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "fromLocationId"
                   ],
                   "name": "StockMove_fromLocationId_idx_b4e88e40",
@@ -1350,7 +1388,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "f78df5a1e768fc16aa8b98b16421236b1b598958ac483cf2d65a37f099941cb5"
+    "storageHash": "99a5357c9882eb1dc44120f5769697ba23bcb9776d94d8f37e3d9dcddc202fa4"
   },
   "execution": {
     "executionHash": "9382dc05a98931c4ab6e4fffe719776d64ea6152e79f491f9488f331b1c47f55",

@@ -1,14 +1,11 @@
 import { z } from 'zod';
+import { API_ERROR_CODE, API_ERROR_MESSAGE, type ValidationErrorDetails } from '@warehouse/shared';
 
 export type ValidationResult<T> =
   | { ok: true; data: T }
   | {
       ok: false;
-      error: {
-        message: string;
-        fieldErrors: Record<string, string[] | undefined>;
-        formErrors: string[];
-      };
+      error: ValidationErrorDetails;
     };
 
 export function validateWithSchema<T>(
@@ -21,11 +18,15 @@ export function validateWithSchema<T>(
   }
 
   const flattened = z.flattenError(parsed.error);
+  const fieldErrors: Record<string, string[]> = {};
+  for (const [field, messages] of Object.entries(flattened.fieldErrors)) {
+    if (Array.isArray(messages)) fieldErrors[field] = messages;
+  }
   return {
     ok: false,
     error: {
-      message: 'Validation failed',
-      fieldErrors: flattened.fieldErrors as Record<string, string[] | undefined>,
+      message: API_ERROR_MESSAGE[API_ERROR_CODE.VALIDATION_FAILED],
+      fieldErrors,
       formErrors: flattened.formErrors,
     },
   };

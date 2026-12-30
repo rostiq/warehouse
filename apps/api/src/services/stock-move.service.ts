@@ -3,11 +3,17 @@ import type {
   ItemSummaryDto,
   LocationSummaryDto,
   StockMoveWithRelationsDto,
+  StockMovesPageQueryInput,
+  StockMovesPageResponse,
   UserSummaryDto,
 } from '@warehouse/shared';
 import type { Scalars } from '@prisma/orm-postgres/family-contract/types';
 import type { Models } from '../prisma/contract.d.js';
 import { db } from '../prisma/db.js';
+import { isUniqueConstraintViolation, UNIQUE_CONSTRAINT } from '../prisma/unique-constraint.js';
+import { toLocationSummaryDto } from './location-summary.js';
+import { toCreatedAtCursor } from './created-at-cursor.js';
+import { calculateStockTransition, type StockTransitionFailureReason } from './stock-move-quantity.js';
 
 type StockMoveWithRelationsRow = Scalars<Models.public_StockMove> & {
   item: ItemSummaryDto | null;
@@ -26,10 +32,10 @@ export type CreateStockMoveResult =
       reason:
         | 'item_not_found'
         | 'from_location_not_found'
-        | 'to_location_not_found'
         | 'source_location_mismatch'
-        | 'insufficient_stock'
-        | 'user_not_found';
+        | 'user_not_found'
+        | 'operation_conflict'
+        | StockTransitionFailureReason;
     };
 
 export function toStockMoveWithRelationsDto(
@@ -57,20 +63,10 @@ export function toStockMoveWithRelationsDto(
       unit: row.item.unit,
     },
     fromLocation: row.fromLocation
-      ? {
-          id: row.fromLocation.id,
-          code: row.fromLocation.code,
-          name: row.fromLocation.name,
-          type: row.fromLocation.type,
-        }
+      ? toLocationSummaryDto(row.fromLocation)
       : null,
     toLocation: row.toLocation
-      ? {
-          id: row.toLocation.id,
-          code: row.toLocation.code,
-          name: row.toLocation.name,
-          type: row.toLocation.type,
-        }
+      ? toLocationSummaryDto(row.toLocation)
       : null,
     performedBy: {
       id: row.performedBy.id,
@@ -81,8 +77,8 @@ export function toStockMoveWithRelationsDto(
   };
 }
 
-export async function listStockMoves(): Promise<StockMoveWithRelationsDto[]> {
-  const moves = await db.orm.public.StockMove.include('item', (item) =>
+function stockMoveWithRelationsQuery(stockMoves = db.orm.public.StockMove) {
+  return stockMoves.include('item', (item) =>
     item.select('id', 'sku', 'name', 'unit'),
   )
     .include('fromLocation', (loc) => loc.select('id', 'code', 'name', 'type'))
@@ -90,13 +86,48 @@ export async function listStockMoves(): Promise<StockMoveWithRelationsDto[]> {
     .include('performedBy', (user) =>
       user.select('id', 'name', 'email', 'role'),
     )
-    .orderBy((move) => move.createdAt.desc())
-    .all();
+    .orderBy([(move) => move.createdAt.desc(), (move) => move.id.desc()]);
+}
 
+export async function listStockMoves(): Promise<StockMoveWithRelationsDto[]> {
+  const moves = await stockMoveWithRelationsQuery().all();
   return moves.map(toStockMoveWithRelationsDto);
 }
 
-export async function createStockMove(
+export async function listStockMovesPage({ limit, afterCreatedAt, afterId }: StockMovesPageQueryInput): Promise<StockMovesPageResponse> {
+  const query = stockMoveWithRelationsQuery();
+  const cursor = toCreatedAtCursor({ afterCreatedAt, afterId });
+  const page = cursor
+    ? query.where((move) => move.createdAt.lte(cursor.createdAt)).cursor(cursor)
+    : query;
+  const rows = await page.limit(limit + 1).all();
+  const stockMoves = rows.slice(0, limit).map(toStockMoveWithRelationsDto);
+  const last = stockMoves.at(-1);
+  return {
+    stockMoves,
+    nextCursor: rows.length > limit && last ? { createdAt: last.createdAt, id: last.id } : null,
+  };
+}
+
+function replayStockMove(
+  row: StockMoveWithRelationsRow,
+  input: CreateStockMoveInput,
+  performedById: string,
+): CreateStockMoveResult {
+  if (
+    row.performedById !== performedById ||
+    row.itemId !== input.itemId ||
+    row.fromLocationId !== (input.fromLocationId ?? null) ||
+    row.toLocationId !== (input.toLocationId ?? null) ||
+    row.quantity !== input.quantity ||
+    row.note !== (input.note ?? null)
+  ) {
+    return { ok: false, reason: 'operation_conflict' };
+  }
+  return { ok: true, stockMove: toStockMoveWithRelationsDto(row) };
+}
+
+async function createStockMoveTransaction(
   input: CreateStockMoveInput,
   performedById: string,
 ): Promise<CreateStockMoveResult> {
@@ -113,10 +144,18 @@ export async function createStockMove(
       'locationId',
     )
       .where({ id: input.itemId })
+      .forNoKeyUpdate()
       .first();
 
     if (!item) {
       return { ok: false, reason: 'item_not_found' };
+    }
+
+    if (input.operationId) {
+      const existing = await stockMoveWithRelationsQuery(tx.orm.public.StockMove)
+        .where({ id: input.operationId })
+        .first();
+      if (existing) return replayStockMove(existing, input, performedById);
     }
 
     let fromLocation: LocationSummaryDto | null = null;
@@ -167,34 +206,18 @@ export async function createStockMove(
       return { ok: false, reason: 'user_not_found' };
     }
 
-    let nextQuantity: number;
-    let nextLocationId: string;
-
-    if (fromLocationId === null && toLocationId !== null) {
-      nextQuantity = item.quantity + input.quantity;
-      nextLocationId = toLocationId;
-    } else if (fromLocationId !== null && toLocationId === null) {
-      nextQuantity = item.quantity - input.quantity;
-      if (nextQuantity < 0) {
-        return { ok: false, reason: 'insufficient_stock' };
-      }
-      nextLocationId = item.locationId;
-    } else if (fromLocationId !== null && toLocationId !== null) {
-      if (item.quantity - input.quantity < 0) {
-        return { ok: false, reason: 'insufficient_stock' };
-      }
-      nextQuantity = item.quantity;
-      nextLocationId = toLocationId;
-    } else {
-      return { ok: false, reason: 'to_location_not_found' };
+    const transition = calculateStockTransition(item, input);
+    if (!transition.ok) {
+      return transition;
     }
 
     await tx.orm.public.Item.where({ id: item.id }).update({
-      quantity: nextQuantity,
-      locationId: nextLocationId,
+      quantity: transition.quantity,
+      locationId: transition.locationId,
     });
 
     const createdMove = await tx.orm.public.StockMove.create({
+      ...(input.operationId ? { id: input.operationId } : {}),
       itemId: item.id,
       fromLocationId,
       toLocationId,
@@ -218,5 +241,23 @@ export async function createStockMove(
         performedBy: performer,
       }),
     };
-  });
+  }, { isolationLevel: 'ReadCommitted' });
+}
+
+export async function createStockMove(
+  input: CreateStockMoveInput,
+  performedById: string,
+): Promise<CreateStockMoveResult> {
+  try {
+    return await createStockMoveTransaction(input, performedById);
+  } catch (error: unknown) {
+    if (!input.operationId || !isUniqueConstraintViolation(error, UNIQUE_CONSTRAINT.STOCK_MOVE_ID)) {
+      throw error;
+    }
+    const existing = await stockMoveWithRelationsQuery()
+      .where({ id: input.operationId })
+      .first();
+    if (!existing) throw error;
+    return replayStockMove(existing, input, performedById);
+  }
 }

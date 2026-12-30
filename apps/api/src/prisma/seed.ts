@@ -23,7 +23,7 @@ async function ensureAdminUser() {
   return db.orm.public.User.select('id', 'email', 'name', 'role', 'isActive').create({
     email,
     name: 'Warehouse Admin',
-    passwordHash: hashPassword('Admin12345!'),
+    passwordHash: await hashPassword('Admin12345!'),
     role,
     isActive: true,
   });

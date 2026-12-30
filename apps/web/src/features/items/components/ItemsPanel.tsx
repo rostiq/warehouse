@@ -1,6 +1,6 @@
 import { useLanguage } from '@/i18n/useLanguage';
-import { useCallback, useMemo, useState } from 'react';
-import type { ItemWithRelationsDto, LocationDto } from '@warehouse/shared';
+import { useCallback, useState } from 'react';
+import { ITEM_SEARCH_MAX_LENGTH, type ItemWithRelationsDto, type ItemsQueryInput, type LocationDto } from '@warehouse/shared';
 import {
   ArrowRightLeft,
   History,
@@ -10,8 +10,9 @@ import {
   X,
 } from 'lucide-react';
 import { StockMoveModal, StockMoveHistoryModal } from '@/features/stock-moves';
+import { ItemDetailsModal } from '../modals/ItemDetailsModal';
 import { CreateItemModal } from '../modals/CreateItemModal';
-import { ItemsTable } from './ItemsTable';
+import { PaginatedItemsTable } from './PaginatedItemsTable';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -21,35 +22,28 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import type { TableState } from '@/components/common/Table';
-import { buildItemTree, flattenItemTree } from '@/lib/hierarchy';
 
 type ActiveModal =
-  { kind: 'item' } | { kind: 'move'; itemId?: string } | { kind: 'history' };
+  { kind: 'item' } | { kind: 'move'; itemId?: string } | { kind: 'history' } |
+  { kind: 'details'; item: ItemWithRelationsDto };
 
 interface ItemsPanelProps {
-  items: readonly ItemWithRelationsDto[];
-  allItemsForParentPicker: readonly ItemWithRelationsDto[];
+  filters: ItemsQueryInput;
+  isSearchReady: boolean;
   locations: readonly LocationDto[];
   selectedLocation: LocationDto | null;
   search: string;
-  isLoading: boolean;
-  isError: boolean;
-  errorMessage: string | null;
   canManage: boolean;
   onSearchChange: (value: string) => void;
   onClearLocationFilter: () => void;
 }
 
 export function ItemsPanel({
-  items,
-  allItemsForParentPicker,
+  filters,
+  isSearchReady,
   locations,
   selectedLocation,
   search,
-  isLoading,
-  isError,
-  errorMessage,
   canManage,
   onSearchChange,
   onClearLocationFilter,
@@ -61,24 +55,17 @@ export function ItemsPanel({
     setModal({ kind: 'move', itemId });
   }, []);
 
+  const openDetails = useCallback((item: ItemWithRelationsDto) => {
+    setModal({ kind: 'details', item });
+  }, []);
+
   function closeModal() {
     setModal(null);
   }
 
-  const nestedRows = useMemo(
-    () => flattenItemTree(buildItemTree(items)),
-    [items],
-  );
-
-  const state: TableState | undefined = isLoading
-    ? { kind: 'loading', message: t.loadingItems }
-    : isError
-      ? { kind: 'error', message: errorMessage ?? t.itemsFailed }
-      : undefined;
-
   return (
-    <Card>
-      <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b">
+    <Card className="min-w-0 lg:min-h-0">
+      <CardHeader className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b">
         <div className="min-w-0 flex-1 basis-60 space-y-1 wrap-anywhere">
           <div className="flex items-center gap-2">
             <Package className="size-4 text-muted-foreground" />
@@ -128,13 +115,14 @@ export function ItemsPanel({
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
+      <CardContent className="space-y-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <div className="relative min-w-52 flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder={t.search}
               value={search}
+              maxLength={ITEM_SEARCH_MAX_LENGTH}
               onChange={(e) => onSearchChange(e.target.value)}
               className="pl-8"
             />
@@ -153,7 +141,15 @@ export function ItemsPanel({
           ) : null}
         </div>
 
-        <ItemsTable rows={nestedRows} state={state} onMove={openMove} />
+        <div className="min-w-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+          <PaginatedItemsTable
+            key={JSON.stringify(filters)}
+            filters={filters}
+            enabled={isSearchReady}
+            onMove={openMove}
+            onDetails={openDetails}
+          />
+        </div>
       </CardContent>
 
       {canManage ? (
@@ -161,9 +157,11 @@ export function ItemsPanel({
           open={modal?.kind === 'item'}
           onClose={closeModal}
           locations={locations}
-          allItemsForParentPicker={allItemsForParentPicker}
           defaultLocationId={selectedLocation?.id ?? null}
         />
+      ) : null}
+      {modal?.kind === 'details' ? (
+        <ItemDetailsModal item={modal.item} onClose={closeModal} onMove={openMove} />
       ) : null}
       <StockMoveModal
         open={modal?.kind === 'move'}

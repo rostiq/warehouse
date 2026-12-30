@@ -1,43 +1,68 @@
 import {
   useMutation,
+  useInfiniteQuery,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from '@tanstack/react-query';
 import type {
   CreateItemInput,
   CreateLocationInput,
   CreateStockMoveInput,
   ItemsQueryInput,
+  ItemLevelCursor,
+  CreatedAtCursor,
   LoginInput,
+  UserDto,
 } from '@warehouse/shared';
 import {
   createItem,
   createLocation,
   createStockMove,
   fetchCurrentUser,
-  fetchItems,
+  fetchDemoAvailability,
+  loginDemo,
+  fetchItemLevel,
+  fetchItemParentOptionsPage,
+  fetchItemMoveOptionsPage,
+  fetchItemMoveOption,
   fetchLocations,
-  fetchStockMoves,
+  fetchStockMovesPage,
   loginUser,
   logoutUser,
 } from '@/services/warehouse-api';
 
+import { replaceSessionState } from './session-cache';
+
+const AUTH_QUERY_SEGMENT = 'auth';
+const SESSION_QUERY_OPTIONS = { retry: false, staleTime: 60_000 } as const;
+
 export const warehouseKeys = {
   all: ['warehouse'] as const,
-  auth: () => [...warehouseKeys.all, 'auth'] as const,
+  auth: () => [...warehouseKeys.all, AUTH_QUERY_SEGMENT] as const,
+  demoAvailability: () => ['stage-demo-availability'] as const,
   locations: () => [...warehouseKeys.all, 'locations'] as const,
   itemsRoot: () => [...warehouseKeys.all, 'items'] as const,
-  items: (filters: ItemsQueryInput) =>
-    [...warehouseKeys.itemsRoot(), filters] as const,
+  itemMoveOptions: (search: string) => [...warehouseKeys.itemsRoot(), 'move-options', 'page', search] as const,
+  itemMoveOption: (id: string | undefined) => [...warehouseKeys.itemsRoot(), 'move-options', 'item', id ?? null] as const,
+  itemParentOptions: (search: string) => [...warehouseKeys.itemsRoot(), 'parent-options', search] as const,
+  itemLevel: (parentItemId: string | undefined, filters: ItemsQueryInput) =>
+    [...warehouseKeys.itemsRoot(), 'level', parentItemId ?? null, filters] as const,
   stockMoves: () => [...warehouseKeys.all, 'stock-moves'] as const,
 };
+
+function cacheAuthenticatedUser(queryClient: QueryClient, user: UserDto | null) {
+  return replaceSessionState(queryClient, warehouseKeys.auth(), {
+    queryKey: warehouseKeys.all,
+    predicate: (query) => query.queryKey[1] !== AUTH_QUERY_SEGMENT,
+  }, user);
+}
 
 export function useSessionQuery() {
   return useQuery({
     queryKey: warehouseKeys.auth(),
-    queryFn: fetchCurrentUser,
-    retry: false,
-    staleTime: 60_000,
+    queryFn: ({ signal }) => fetchCurrentUser(signal),
+    ...SESSION_QUERY_OPTIONS,
   });
 }
 
@@ -46,9 +71,23 @@ export function useLoginMutation() {
 
   return useMutation({
     mutationFn: (input: LoginInput) => loginUser(input),
-    onSuccess: (user) => {
-      queryClient.setQueryData(warehouseKeys.auth(), user);
-    },
+    onSuccess: (user) => cacheAuthenticatedUser(queryClient, user),
+  });
+}
+
+export function useDemoAvailabilityQuery() {
+  return useQuery({
+    queryKey: warehouseKeys.demoAvailability(),
+    queryFn: fetchDemoAvailability,
+    ...SESSION_QUERY_OPTIONS,
+  });
+}
+
+export function useDemoLoginMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: loginDemo,
+    onSuccess: (user) => cacheAuthenticatedUser(queryClient, user),
   });
 }
 
@@ -57,20 +96,14 @@ export function useLogoutMutation() {
 
   return useMutation({
     mutationFn: logoutUser,
-    onSuccess: () => {
-      queryClient.setQueryData(warehouseKeys.auth(), null);
-      queryClient.removeQueries({
-        queryKey: warehouseKeys.all,
-        predicate: (query) => query.queryKey[1] !== 'auth',
-      });
-    },
+    onSuccess: () => cacheAuthenticatedUser(queryClient, null),
   });
 }
 
 export function useLocationsQuery(enabled: boolean) {
   return useQuery({
     queryKey: warehouseKeys.locations(),
-    queryFn: fetchLocations,
+    queryFn: ({ signal }) => fetchLocations(signal),
     enabled,
   });
 }
@@ -88,10 +121,43 @@ export function useCreateLocationMutation() {
   });
 }
 
-export function useItemsQuery(filters: ItemsQueryInput, enabled: boolean) {
+export function useItemParentOptionsPageQuery(search: string, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: warehouseKeys.itemParentOptions(search),
+    queryFn: ({ pageParam, signal }) => fetchItemParentOptionsPage(search, pageParam, signal),
+    initialPageParam: null as ItemLevelCursor | null,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled,
+  });
+}
+
+export function useItemMoveOptionsPageQuery(search: string, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: warehouseKeys.itemMoveOptions(search),
+    queryFn: ({ pageParam, signal }) => fetchItemMoveOptionsPage(search, pageParam, signal),
+    initialPageParam: null as CreatedAtCursor | null,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled,
+  });
+}
+
+export function useItemMoveOptionQuery(id: string | undefined, enabled: boolean) {
   return useQuery({
-    queryKey: warehouseKeys.items(filters),
-    queryFn: () => fetchItems(filters),
+    queryKey: warehouseKeys.itemMoveOption(id),
+    queryFn: ({ signal }) => {
+      if (!id) throw new Error('Missing stock move item ID');
+      return fetchItemMoveOption(id, signal);
+    },
+    enabled: enabled && id !== undefined,
+  });
+}
+
+export function useItemLevelQuery(parentItemId: string | undefined, filters: ItemsQueryInput, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: warehouseKeys.itemLevel(parentItemId, filters),
+    queryFn: ({ pageParam, signal }) => fetchItemLevel(parentItemId, filters, pageParam, signal),
+    initialPageParam: null as ItemLevelCursor | null,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled,
   });
 }
@@ -110,9 +176,11 @@ export function useCreateItemMutation() {
 }
 
 export function useStockMovesQuery(enabled: boolean) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: warehouseKeys.stockMoves(),
-    queryFn: fetchStockMoves,
+    queryFn: ({ pageParam, signal }) => fetchStockMovesPage(pageParam, signal),
+    initialPageParam: null as CreatedAtCursor | null,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled,
   });
 }

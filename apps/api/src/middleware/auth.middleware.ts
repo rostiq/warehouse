@@ -1,8 +1,9 @@
+import { API_ERROR_CODE, createApiErrorResponse } from '@warehouse/shared';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import type { UserDto, UserRole } from '@warehouse/shared';
 import {
   getClearSessionCookieOptions,
-  parseCookies,
+  readSessionCookie,
   SESSION_COOKIE_NAME,
   verifySessionToken,
 } from '../lib/crypto.js';
@@ -21,25 +22,27 @@ export const requireAuth: RequestHandler = async (
   res: Response,
   next: NextFunction,
 ): Promise<void> => {
-  const cookies = parseCookies(req.headers.cookie);
-  const token = cookies[SESSION_COOKIE_NAME];
-
-  if (!token) {
-    res.status(401).json({ error: 'Authentication required' });
+  const cookie = readSessionCookie(req.headers.cookie);
+  if (cookie.kind === 'missing') {
+    res.status(401).json(createApiErrorResponse(API_ERROR_CODE.AUTH_REQUIRED));
+    return;
+  }
+  if (cookie.kind === 'invalid') {
+    res.status(401).json(createApiErrorResponse(API_ERROR_CODE.INVALID_SESSION));
     return;
   }
 
-  const payload = verifySessionToken(token);
+  const payload = verifySessionToken(cookie.token);
   if (!payload) {
     res.clearCookie(SESSION_COOKIE_NAME, getClearSessionCookieOptions());
-    res.status(401).json({ error: 'Invalid or expired session' });
+    res.status(401).json(createApiErrorResponse(API_ERROR_CODE.INVALID_SESSION));
     return;
   }
 
   const user = await getActiveUserById(payload.sub);
   if (!user) {
     res.clearCookie(SESSION_COOKIE_NAME, getClearSessionCookieOptions());
-    res.status(401).json({ error: 'Invalid or inactive user session' });
+    res.status(401).json(createApiErrorResponse(API_ERROR_CODE.INACTIVE_SESSION));
     return;
   }
 
@@ -52,12 +55,12 @@ export function requireRole(
 ): RequestHandler {
   return (req: Request, res: Response, next: NextFunction): void => {
     if (!req.user) {
-      res.status(401).json({ error: 'Authentication required' });
+      res.status(401).json(createApiErrorResponse(API_ERROR_CODE.AUTH_REQUIRED));
       return;
     }
 
     if (!allowedRoles.includes(req.user.role)) {
-      res.status(403).json({ error: 'Insufficient permissions' });
+      res.status(403).json(createApiErrorResponse(API_ERROR_CODE.INSUFFICIENT_PERMISSIONS));
       return;
     }
 

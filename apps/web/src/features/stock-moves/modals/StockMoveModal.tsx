@@ -1,9 +1,11 @@
 import { FormDialog } from '@/components/common/FormDialog';
+import { Button } from '@/components/ui/button';
 import { getErrorMessage } from '@/i18n/errors';
 import { useLanguage } from '@/i18n/useLanguage';
 import {
   useCreateStockMoveMutation,
-  useItemsQuery,
+  useItemMoveOptionQuery,
+  useItemMoveOptionsPageQuery,
   useLocationsQuery,
 } from '@/queries/warehouse-queries';
 import { StockMoveForm } from '../forms/StockMoveForm';
@@ -14,13 +16,12 @@ interface StockMoveModalProps {
   initialItemId?: string;
 }
 
-export function StockMoveModal({
-  open,
-  onClose,
-  initialItemId,
-}: StockMoveModalProps) {
+export function StockMoveModal({ open, onClose, initialItemId }: StockMoveModalProps) {
   const { t, language } = useLanguage();
-  const items = useItemsQuery({}, open);
+  const exactItem = useItemMoveOptionQuery(initialItemId, open);
+  const itemPage = useItemMoveOptionsPageQuery('', open && !initialItemId);
+  const initialQuery = initialItemId ? exactItem : itemPage;
+  const initialItem = initialItemId ? exactItem.data : itemPage.data?.pages[0]?.items[0];
   const locations = useLocationsQuery(open);
   const move = useCreateStockMoveMutation();
 
@@ -32,24 +33,27 @@ export function StockMoveModal({
       title={t.stockMove}
       description={t.moveDescription}
     >
-      {items.isPending || locations.isPending ? (
+      {!open ? null : initialQuery.isPending || locations.isPending ? (
         <p role="status" className="text-sm text-muted-foreground">
-          {items.isPending ? t.loadingItems : t.loadingLocations}
+          {initialQuery.isPending ? t.loadingItems : t.loadingLocations}
         </p>
-      ) : items.isError || locations.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {getErrorMessage(items.error ?? locations.error, language) ??
-            (items.isError ? t.itemsFailed : t.locationsFailed)}
-        </p>
-      ) : !items.data.length || !locations.data.length ? (
+      ) : (initialQuery.isError && !initialItem) || locations.isError ? (
+        <div role="alert" className="space-y-1 text-sm text-destructive">
+          <p>{getErrorMessage(initialQuery.error ?? locations.error, language) ??
+            (initialQuery.isError ? t.itemsFailed : t.locationsFailed)}</p>
+          <Button type="button" variant="outline" size="sm" onClick={() => {
+            if (initialQuery.isError) void initialQuery.refetch();
+            if (locations.isError) void locations.refetch();
+          }}>{t.retry}</Button>
+        </div>
+      ) : !initialItem || !locations.data.length ? (
         <p className="text-sm text-muted-foreground">
-          {!items.data.length ? t.noMoveItems : t.noLocations}
+          {!initialItem ? t.noMoveItems : t.noLocations}
         </p>
       ) : (
         <StockMoveForm
-          items={items.data}
+          initialItem={initialItem}
           locations={locations.data}
-          initialItemId={initialItemId}
           isPending={move.isPending}
           onSubmit={async (input) => {
             await move.mutateAsync(input);

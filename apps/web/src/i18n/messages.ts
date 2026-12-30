@@ -1,15 +1,16 @@
 import type { LocationType } from '@warehouse/shared';
 
-export const storageKey = 'warehouse.language';
-export const languages = [
-  { code: 'uk', label: 'UA', name: 'Українська' },
-  { code: 'en', label: 'ENG', name: 'English' },
-] as const;
+import { LANGUAGE, type Language } from './language.constants';
+import { THEME, type Theme } from '@/lib/theme.constants';
 
-export type Language = (typeof languages)[number]['code'];
+export { languages, storageKey, type Language } from './language.constants';
 
 const uk = {
   language: 'Мова',
+  theme: 'Тема інтерфейсу',
+  settings: 'Налаштування',
+  settingsDescription: 'Виберіть тему та мову інтерфейсу.',
+  themeOptions: { [THEME.LIGHT]: 'Світла', [THEME.DARK]: 'Темна', [THEME.SYSTEM]: 'Системна' } satisfies Record<Theme, string>,
   title: 'Складський облік',
   close: 'Закрити',
   cancel: 'Скасувати',
@@ -22,12 +23,15 @@ const uk = {
   email: 'Електронна пошта',
   password: 'Пароль (мін. 8 символів)',
   testAccount: 'Тестовий акаунт',
+  tryDemo: 'Спробувати демо',
+  demoMode: 'Демо',
+  demoDisclaimer: 'Спільні тестові дані. Не додавайте реальні дані.',
+  demoFailed: 'Не вдалося увійти в деморежим',
   signingIn: 'Вхід...',
   signIn: 'Увійти в систему',
   checkLogin: 'Перевірте введені дані',
   connectionFailed: 'Не вдалося з’єднатися із сервером',
 
-  subtitle: 'Локації · Вкладені айтеми · Рухи запасів',
   account: 'Обліковий запис',
   signOut: 'Вийти',
   signingOut: 'Вихід...',
@@ -39,6 +43,11 @@ const uk = {
   locationsFailed: 'Не вдалося завантажити локації',
   allLocations: 'Усі локації',
   noLocations: 'Локації ще не створені',
+  selectLocation: 'Вибрати локацію',
+  searchLocations: 'Пошук за назвою або кодом...',
+  noMatchingLocations: 'Локацій за пошуком не знайдено',
+  expandLocation: 'Розкрити локацію',
+  collapseLocation: 'Згорнути локацію',
   locationDetails: 'Заповніть дані локації',
   code: 'Код',
   type: 'Тип',
@@ -56,6 +65,10 @@ const uk = {
   newItem: 'Нова позиція',
   search: 'Пошук за SKU або назвою...',
   loadingItems: 'Завантаження айтемів...',
+  expandItems: 'Розкрити вкладені айтеми',
+  nestedFilterHint: 'Розкрийте вкладені айтеми, щоб переглянути всі збіги за фільтром.',
+  collapseItems: 'Згорнути вкладені айтеми',
+  loadMoreItems: 'Завантажити ще',
   itemsFailed: 'Не вдалося завантажити айтеми',
   noItems: 'Айтемів за обраним фільтром не знайдено',
   itemName: 'Назва / Вкладеність',
@@ -64,6 +77,14 @@ const uk = {
   inside: 'У складі:',
   move: 'Рух',
   itemDetails: 'Заповніть дані айтема',
+  viewItemDetails: 'Переглянути деталі',
+  itemInformation: 'Деталі айтема',
+  itemInformationDescription: 'Залишок, локація та дані позиції.',
+  parentItemDetails: 'Батьківський айтем',
+  itemId: 'ID айтема',
+  createdById: 'ID автора',
+  createdAt: 'Створено',
+  updatedAt: 'Оновлено',
   sensorExample: 'Датчик температури',
   qty: 'К-сть',
   unit: 'Од.',
@@ -77,6 +98,7 @@ const uk = {
   noMoveItems: 'Спочатку створіть айтем',
   stockMove: 'Рух запасів',
   moveDescription: 'Надходження, відвантаження або переміщення між локаціями',
+  fullTransferHint: 'Переміщується весь залишок айтема.',
   item: 'Айтем',
   chooseItem: 'Оберіть айтем',
   source: 'Звідки (fromLocationId)',
@@ -90,6 +112,7 @@ const uk = {
   postMove: 'Провести рух',
   checkMove: 'Перевірте параметри руху',
   moveFailed: 'Не вдалося провести рух запасів',
+  moveUncertainFailed: 'Результат руху не підтверджено. Повторіть цей самий рух без змін або перевірте історію перед новим рухом.',
 
   history: 'Журнал рухів запасів',
   latestFirst: 'Останні операції у зворотному хронологічному порядку',
@@ -116,6 +139,10 @@ export type Messages = typeof uk;
 
 const en: Messages = {
   language: 'Language',
+  theme: 'Interface theme',
+  settings: 'Settings',
+  settingsDescription: 'Choose your interface theme and language.',
+  themeOptions: { [THEME.LIGHT]: 'Light', [THEME.DARK]: 'Dark', [THEME.SYSTEM]: 'System' } satisfies Record<Theme, string>,
   title: 'Inventory management',
   close: 'Close',
   cancel: 'Cancel',
@@ -128,12 +155,15 @@ const en: Messages = {
   email: 'Email',
   password: 'Password (at least 8 characters)',
   testAccount: 'Test account',
+  tryDemo: 'Try demo',
+  demoMode: 'Demo',
+  demoDisclaimer: 'Shared test data. Do not enter real data.',
+  demoFailed: 'Could not enter demo mode',
   signingIn: 'Signing in...',
   signIn: 'Sign in',
   checkLogin: 'Check your sign-in details',
   connectionFailed: 'Could not connect to the server',
 
-  subtitle: 'Locations · Nested items · Stock moves',
   account: 'Account',
   signOut: 'Sign out',
   signingOut: 'Signing out...',
@@ -145,6 +175,11 @@ const en: Messages = {
   locationsFailed: 'Could not load locations',
   allLocations: 'All locations',
   noLocations: 'No locations yet',
+  selectLocation: 'Select location',
+  searchLocations: 'Search by name or code...',
+  noMatchingLocations: 'No matching locations',
+  expandLocation: 'Expand location',
+  collapseLocation: 'Collapse location',
   locationDetails: 'Enter the location details',
   code: 'Code',
   type: 'Type',
@@ -162,6 +197,10 @@ const en: Messages = {
   newItem: 'New item',
   search: 'Search by SKU or name...',
   loadingItems: 'Loading items...',
+  expandItems: 'Expand nested items',
+  nestedFilterHint: 'Expand nested items to see all matching results.',
+  collapseItems: 'Collapse nested items',
+  loadMoreItems: 'Load more',
   itemsFailed: 'Could not load items',
   noItems: 'No items match the selected filter',
   itemName: 'Name / Nesting',
@@ -170,6 +209,14 @@ const en: Messages = {
   inside: 'Inside:',
   move: 'Move',
   itemDetails: 'Enter the item details',
+  viewItemDetails: 'View item details',
+  itemInformation: 'Item details',
+  itemInformationDescription: 'Balance, location and item information.',
+  parentItemDetails: 'Parent item',
+  itemId: 'Item ID',
+  createdById: 'Creator ID',
+  createdAt: 'Created',
+  updatedAt: 'Updated',
   sensorExample: 'Temperature sensor',
   qty: 'Qty',
   unit: 'Unit',
@@ -183,6 +230,7 @@ const en: Messages = {
   noMoveItems: 'Create an item before posting a stock move',
   stockMove: 'Stock move',
   moveDescription: 'Receive, dispatch or transfer stock between locations',
+  fullTransferHint: 'A transfer moves the entire item balance.',
   item: 'Item',
   chooseItem: 'Select an item',
   source: 'From',
@@ -196,6 +244,7 @@ const en: Messages = {
   postMove: 'Post move',
   checkMove: 'Check the stock move details',
   moveFailed: 'Could not post the stock move',
+  moveUncertainFailed: 'Movement result is not confirmed. Retry without changing the details, or check history before starting a new movement.',
 
   history: 'Stock move history',
   latestFirst: 'Recent transactions, newest first',
@@ -218,4 +267,4 @@ const en: Messages = {
   dispatch: 'Dispatch',
 };
 
-export const messages = { uk, en };
+export const messages = { [LANGUAGE.UK]: uk, [LANGUAGE.EN]: en } satisfies Record<Language, Messages>;

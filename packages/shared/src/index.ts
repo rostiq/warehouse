@@ -1,4 +1,6 @@
-import { z } from 'zod';
+import { z } from './schema-runtime.js';
+export * from './api-errors.js';
+export * from './http-security.js';
 
 export const UuidSchema = z.uuid();
 export type Uuid = z.infer<typeof UuidSchema>;
@@ -11,16 +13,23 @@ export const LOCATION_TYPES = ['warehouse', 'rack', 'bin', 'virtual'] as const;
 export const LocationTypeSchema = z.enum(LOCATION_TYPES);
 export type LocationType = z.infer<typeof LocationTypeSchema>;
 
+export const PASSWORD_MIN_LENGTH = 8;
+const EmailInputSchema = z.email('Invalid email address').trim().toLowerCase();
+const PasswordInputSchema = z.string().min(
+  PASSWORD_MIN_LENGTH,
+  `Password must be at least ${PASSWORD_MIN_LENGTH} characters`,
+);
+
 export const LoginSchema = z.object({
-  email: z.email('Invalid email address').trim().toLowerCase(),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  email: EmailInputSchema,
+  password: PasswordInputSchema,
 });
 export type LoginInput = z.infer<typeof LoginSchema>;
 
 export const CreateUserSchema = z.object({
-  email: z.email('Invalid email address').trim().toLowerCase(),
+  email: EmailInputSchema,
   name: z.string().trim().min(1, 'Name is required').max(120),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  password: PasswordInputSchema,
   role: UserRoleSchema.default('staff'),
   isActive: z.boolean().default(true),
 });
@@ -80,8 +89,14 @@ export const ItemDtoSchema = z.object({
 });
 export type ItemDto = z.infer<typeof ItemDtoSchema>;
 
+export const ItemMoveOptionDtoSchema = ItemDtoSchema.pick({
+  id: true, sku: true, name: true, unit: true, quantity: true, locationId: true,
+});
+export type ItemMoveOptionDto = z.infer<typeof ItemMoveOptionDtoSchema>;
+
 export const CreateStockMoveSchema = z
   .object({
+    operationId: z.uuidv4().toLowerCase().optional(),
     itemId: UuidSchema,
     fromLocationId: UuidSchema.nullish(),
     toLocationId: UuidSchema.nullish(),
@@ -119,11 +134,54 @@ export const StockMoveDtoSchema = z.object({
 });
 export type StockMoveDto = z.infer<typeof StockMoveDtoSchema>;
 
+export const ITEM_SEARCH_MAX_LENGTH = 120;
 export const ItemsQuerySchema = z.object({
   locationId: UuidSchema.optional(),
-  search: z.string().trim().min(1).max(120).optional(),
+  search: z.string().trim().min(1).max(ITEM_SEARCH_MAX_LENGTH).optional(),
 });
 export type ItemsQueryInput = z.infer<typeof ItemsQuerySchema>;
+
+export const CURSOR_PAGE_SIZE = { DEFAULT: 50, MAX: 100 } as const;
+export const ITEM_LEVEL_PAGE_SIZE = CURSOR_PAGE_SIZE;
+export const CreatedAtCursorSchema = z.object({
+  createdAt: z.iso.datetime(),
+  id: UuidSchema,
+});
+export type CreatedAtCursor = z.infer<typeof CreatedAtCursorSchema>;
+export const ItemLevelCursorSchema = CreatedAtCursorSchema;
+export type ItemLevelCursor = CreatedAtCursor;
+
+const cursorQueryFields = {
+  limit: z.string().regex(/^[1-9]\d*$/).transform(Number)
+    .pipe(z.number().int().min(1).max(CURSOR_PAGE_SIZE.MAX))
+    .default(CURSOR_PAGE_SIZE.DEFAULT),
+  afterCreatedAt: CreatedAtCursorSchema.shape.createdAt.optional(),
+  afterId: CreatedAtCursorSchema.shape.id.optional(),
+};
+const hasCompleteCursor = ({ afterCreatedAt, afterId }: { afterCreatedAt?: string; afterId?: string }) =>
+  (afterCreatedAt === undefined) === (afterId === undefined);
+const cursorError = { message: 'Both cursor fields are required together', path: ['afterId'] };
+
+export const ItemLevelQuerySchema = z.strictObject({
+  parentItemId: UuidSchema.optional(),
+  ...ItemsQuerySchema.shape,
+  ...cursorQueryFields,
+}).refine(hasCompleteCursor, cursorError);
+export type ItemLevelQueryInput = z.infer<typeof ItemLevelQuerySchema>;
+
+export const ItemOptionsPageQuerySchema = z.strictObject({
+  search: ItemsQuerySchema.shape.search,
+  ...cursorQueryFields,
+}).refine(hasCompleteCursor, cursorError);
+export const ItemParentOptionsPageQuerySchema = ItemOptionsPageQuerySchema;
+export type ItemParentOptionsPageQueryInput = z.infer<typeof ItemParentOptionsPageQuerySchema>;
+
+export const ItemMoveOptionsPageQuerySchema = ItemOptionsPageQuerySchema;
+export type ItemMoveOptionsPageQueryInput = z.infer<typeof ItemMoveOptionsPageQuerySchema>;
+export const ItemMoveOptionParamsSchema = z.object({ id: UuidSchema });
+
+export const StockMovesPageQuerySchema = z.strictObject(cursorQueryFields).refine(hasCompleteCursor, cursorError);
+export type StockMovesPageQueryInput = z.infer<typeof StockMovesPageQuerySchema>;
 
 export const LocationSummaryDtoSchema = z.object({
   id: UuidSchema,
@@ -171,3 +229,65 @@ export const StockMoveWithRelationsDtoSchema = StockMoveDtoSchema.extend({
 export type StockMoveWithRelationsDto = z.infer<
   typeof StockMoveWithRelationsDtoSchema
 >;
+
+export const UserResponseSchema = z.object({ user: UserDtoSchema });
+export type UserResponse = z.infer<typeof UserResponseSchema>;
+
+export const UsersResponseSchema = z.object({ users: z.array(UserDtoSchema) });
+export type UsersResponse = z.infer<typeof UsersResponseSchema>;
+
+export const LocationResponseSchema = z.object({ location: LocationDtoSchema });
+export type LocationResponse = z.infer<typeof LocationResponseSchema>;
+
+export const LocationsResponseSchema = z.object({ locations: z.array(LocationDtoSchema) });
+export type LocationsResponse = z.infer<typeof LocationsResponseSchema>;
+
+export const ItemResponseSchema = z.object({ item: ItemWithRelationsDtoSchema });
+export type ItemResponse = z.infer<typeof ItemResponseSchema>;
+
+export const ItemsResponseSchema = z.object({ items: z.array(ItemWithRelationsDtoSchema) });
+export type ItemsResponse = z.infer<typeof ItemsResponseSchema>;
+
+export const ItemParentOptionsResponseSchema = z.object({ items: z.array(ItemParentSummaryDtoSchema) });
+export type ItemParentOptionsResponse = z.infer<typeof ItemParentOptionsResponseSchema>;
+
+export const ItemParentOptionsPageResponseSchema = ItemParentOptionsResponseSchema.extend({
+  nextCursor: ItemLevelCursorSchema.nullable(),
+});
+export type ItemParentOptionsPageResponse = z.infer<typeof ItemParentOptionsPageResponseSchema>;
+
+export const ItemLevelRowSchema = ItemWithRelationsDtoSchema.extend({
+  hasChildren: z.boolean(),
+});
+export type ItemLevelRow = z.infer<typeof ItemLevelRowSchema>;
+
+export const ItemLevelResponseSchema = z.object({
+  items: z.array(ItemLevelRowSchema),
+  nextCursor: ItemLevelCursorSchema.nullable(),
+});
+export type ItemLevelResponse = z.infer<typeof ItemLevelResponseSchema>;
+
+export const StockMoveResponseSchema = z.object({ stockMove: StockMoveWithRelationsDtoSchema });
+export type StockMoveResponse = z.infer<typeof StockMoveResponseSchema>;
+
+export const StockMovesResponseSchema = z.object({ stockMoves: z.array(StockMoveWithRelationsDtoSchema) });
+export type StockMovesResponse = z.infer<typeof StockMovesResponseSchema>;
+
+export const OkResponseSchema = z.object({ ok: z.literal(true) });
+export type OkResponse = z.infer<typeof OkResponseSchema>;
+
+export const DemoStatusResponseSchema = z.object({ enabled: z.boolean() });
+export type DemoStatusResponse = z.infer<typeof DemoStatusResponseSchema>;
+
+export const StockMovesPageResponseSchema = StockMovesResponseSchema.extend({
+  nextCursor: CreatedAtCursorSchema.nullable(),
+});
+export type StockMovesPageResponse = z.infer<typeof StockMovesPageResponseSchema>;
+
+export const ItemMoveOptionsPageResponseSchema = z.object({
+  items: z.array(ItemMoveOptionDtoSchema),
+  nextCursor: CreatedAtCursorSchema.nullable(),
+});
+export type ItemMoveOptionsPageResponse = z.infer<typeof ItemMoveOptionsPageResponseSchema>;
+export const ItemMoveOptionResponseSchema = z.object({ item: ItemMoveOptionDtoSchema });
+export type ItemMoveOptionResponse = z.infer<typeof ItemMoveOptionResponseSchema>;

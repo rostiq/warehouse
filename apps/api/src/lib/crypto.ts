@@ -1,7 +1,7 @@
 import {
   createHmac,
   randomBytes,
-  scryptSync,
+  scrypt,
   timingSafeEqual,
 } from 'node:crypto';
 import type { CookieOptions } from 'express';
@@ -10,7 +10,15 @@ import { UserRoleSchema, type UserRole } from '@warehouse/shared';
 export const SESSION_COOKIE_NAME = 'warehouse_session';
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 
+const SESSION_TOKEN_MAX_LENGTH = 1_024;
+const COOKIE_HEADER_MAX_LENGTH = 16 * 1_024;
+const SESSION_TOKEN_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+const COOKIE_OPTIONAL_WHITESPACE = /^[ \t]+|[ \t]+$/g;
+
 const SCRYPT_KEY_LENGTH = 64;
+const PASSWORD_SALT_BYTES = 16;
+const MISSING_PASSWORD_SALT = "missing-user-verification";
+const MISSING_PASSWORD_KEY = Buffer.alloc(SCRYPT_KEY_LENGTH);
 const DEV_FALLBACK_SECRET =
   'dev-only-warehouse-session-secret-do-not-use-in-production';
 
@@ -26,6 +34,9 @@ function getSessionSecret(): string {
     process.env.SESSION_SECRET?.trim() || process.env.JWT_SECRET?.trim();
 
   if (configured) {
+    if (process.env.NODE_ENV === 'production' && configured === DEV_FALLBACK_SECRET) {
+      throw new Error('The development session fallback cannot be used in production');
+    }
     return configured;
   }
 
@@ -38,33 +49,40 @@ function getSessionSecret(): string {
   return DEV_FALLBACK_SECRET;
 }
 
-export function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString('hex');
-  const derivedKey = scryptSync(password, salt, SCRYPT_KEY_LENGTH).toString(
-    'hex',
-  );
-  return `${salt}:${derivedKey}`;
+export function assertSessionConfiguration(): void {
+  getSessionSecret();
 }
 
-export function verifyPassword(password: string, storedHash: string): boolean {
-  const parts = storedHash.split(':');
-  if (parts.length !== 2) {
-    return false;
-  }
+function derivePassword(password: string, salt: string): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    scrypt(password, salt, SCRYPT_KEY_LENGTH, (error, key) => {
+      if (error) reject(error);
+      else resolve(key);
+    });
+  });
+}
 
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(PASSWORD_SALT_BYTES).toString('hex');
+  const derivedKey = await derivePassword(password, salt);
+  return `${salt}:${derivedKey.toString('hex')}`;
+}
+
+function parsePasswordHash(storedHash: string | null) {
+  const parts = storedHash?.split(':') ?? [];
   const [salt, keyHex] = parts;
-  if (!salt || !keyHex) {
-    return false;
+  if (parts.length !== 2 || !salt || !keyHex ||
+      keyHex.length !== SCRYPT_KEY_LENGTH * 2 || !/^[a-f0-9]+$/i.test(keyHex)) {
+    return null;
   }
+  return { salt, key: Buffer.from(keyHex, 'hex') };
+}
 
-  const storedBuffer = Buffer.from(keyHex, 'hex');
-  const derivedBuffer = scryptSync(password, salt, SCRYPT_KEY_LENGTH);
-
-  if (storedBuffer.length !== derivedBuffer.length) {
-    return false;
-  }
-
-  return timingSafeEqual(storedBuffer, derivedBuffer);
+export async function verifyPassword(password: string, storedHash: string | null): Promise<boolean> {
+  const stored = parsePasswordHash(storedHash);
+  const derived = await derivePassword(password, stored?.salt ?? MISSING_PASSWORD_SALT);
+  const matches = timingSafeEqual(stored?.key ?? MISSING_PASSWORD_KEY, derived);
+  return stored !== null && matches;
 }
 
 export function signSessionToken(
@@ -96,7 +114,13 @@ function isSessionPayloadRecord(
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function isSessionTokenShape(token: string): boolean {
+  return token.length <= SESSION_TOKEN_MAX_LENGTH && token === token.trim() &&
+    SESSION_TOKEN_PATTERN.test(token);
+}
+
 export function verifySessionToken(token: string): SessionPayload | null {
+  if (!isSessionTokenShape(token)) return null;
   const dotIndex = token.indexOf('.');
   if (dotIndex <= 0 || dotIndex === token.length - 1) {
     return null;
@@ -163,34 +187,27 @@ export function verifySessionToken(token: string): SessionPayload | null {
   };
 }
 
-export function parseCookies(
-  cookieHeader: string | undefined,
-): Record<string, string> {
-  if (!cookieHeader) {
-    return {};
-  }
+export type SessionCookie =
+  | { kind: 'missing' }
+  | { kind: 'invalid' }
+  | { kind: 'present'; token: string };
 
-  const cookies: Record<string, string> = {};
+export function readSessionCookie(cookieHeader: string | undefined): SessionCookie {
+  if (!cookieHeader) return { kind: 'missing' };
+  if (cookieHeader.length > COOKIE_HEADER_MAX_LENGTH) return { kind: 'invalid' };
+
+  let token: string | undefined;
   for (const pair of cookieHeader.split(';')) {
-    const eqIndex = pair.indexOf('=');
-    if (eqIndex <= 0) {
-      continue;
-    }
-
-    const key = pair.slice(0, eqIndex).trim();
-    const rawValue = pair.slice(eqIndex + 1).trim();
-    if (!key) {
-      continue;
-    }
-
-    try {
-      cookies[key] = decodeURIComponent(rawValue);
-    } catch {
-      cookies[key] = rawValue;
-    }
+    const equals = pair.indexOf('=');
+    const name = (equals < 0 ? pair : pair.slice(0, equals)).replace(COOKIE_OPTIONAL_WHITESPACE, '');
+    if (name !== SESSION_COOKIE_NAME) continue;
+    if (equals < 0 || token !== undefined) return { kind: 'invalid' };
+    const value = pair.slice(equals + 1).replace(COOKIE_OPTIONAL_WHITESPACE, '');
+    if (!isSessionTokenShape(value)) return { kind: 'invalid' };
+    token = value;
   }
 
-  return cookies;
+  return token === undefined ? { kind: 'missing' } : { kind: 'present', token };
 }
 
 export function getSessionCookieOptions(): CookieOptions {

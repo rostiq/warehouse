@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'f78df5a1e768fc16aa8b98b16421236b1b598958ac483cf2d65a37f099941cb5'>;
+  StorageHashBase<'99a5357c9882eb1dc44120f5769697ba23bcb9776d94d8f37e3d9dcddc202fa4'>;
 export type ExecutionHash =
   ExecutionHashBase<'9382dc05a98931c4ab6e4fffe719776d64ea6152e79f491f9488f331b1c47f55'>;
 export type ProfileHash =
@@ -509,6 +509,12 @@ type ContractBase = Omit<
                   readonly unique: false;
                 },
                 {
+                  readonly name: 'Item_created_id_idx_3855cff1';
+                  readonly prefix: 'Item_created_id_idx';
+                  readonly columns: readonly ['createdAt', 'id'];
+                  readonly unique: false;
+                },
+                {
                   readonly name: 'Item_locationId_idx_7aae3038';
                   readonly prefix: 'Item_locationId_idx';
                   readonly columns: readonly ['locationId'];
@@ -518,6 +524,19 @@ type ContractBase = Omit<
                   readonly name: 'Item_parentItemId_idx_58348ae6';
                   readonly prefix: 'Item_parentItemId_idx';
                   readonly columns: readonly ['parentItemId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Item_parent_created_id_idx_ea3afba5';
+                  readonly prefix: 'Item_parent_created_id_idx';
+                  readonly columns: readonly ['parentItemId', 'createdAt', 'id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Item_root_created_id_idx_18522f49';
+                  readonly prefix: 'Item_root_created_id_idx';
+                  readonly columns: readonly ['createdAt', 'id'];
+                  readonly where: '"parentItemId" IS NULL';
                   readonly unique: false;
                 },
               ];
@@ -694,6 +713,12 @@ type ContractBase = Omit<
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [];
               indexes: readonly [
+                {
+                  readonly name: 'StockMove_created_id_idx_3855cff1';
+                  readonly prefix: 'StockMove_created_id_idx';
+                  readonly columns: readonly ['createdAt', 'id'];
+                  readonly unique: false;
+                },
                 {
                   readonly name: 'StockMove_fromLocationId_idx_b4e88e40';
                   readonly prefix: 'StockMove_fromLocationId_idx';

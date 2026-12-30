@@ -1,8 +1,8 @@
-import type { Key, ReactNode } from 'react';
+import { Fragment, type Key, type ReactNode } from 'react';
+import { TableDataRow } from './TableDataRow';
 import {
   Table as TableRoot,
   TableBody,
-  TableCell,
   TableHead,
   TableHeader,
   TableRow,
@@ -16,6 +16,7 @@ export interface TableColumn<Row> {
   cell: (row: Row) => ReactNode;
   align?: keyof typeof alignment;
   cellClassName?: string;
+  headerClassName?: string;
 }
 
 export type TableState =
@@ -29,6 +30,9 @@ export interface TableProps<Row> {
   columns: readonly TableColumn<Row>[];
   emptyMessage: string;
   state?: TableState;
+  renderRow?: (row: Row) => ReactNode;
+  trailingRows?: ReactNode;
+  className?: string;
 }
 
 export function Table<Row>({
@@ -38,6 +42,9 @@ export function Table<Row>({
   columns,
   emptyMessage,
   state,
+  renderRow,
+  trailingRows,
+  className,
 }: TableProps<Row>) {
   if (state?.kind === 'loading') {
     return (
@@ -71,11 +78,11 @@ export function Table<Row>({
   }
 
   return (
-    <TableRoot aria-label={label}>
+    <TableRoot aria-label={label} className={className}>
       <TableHeader className="bg-muted">
         <TableRow>
-          {columns.map(({ id, header, align }) => (
-            <TableHead key={id} scope="col" className={alignment[align ?? 'left']}>
+          {columns.map(({ id, header, align, headerClassName }) => (
+            <TableHead key={id} scope="col" className={cn(alignment[align ?? 'left'], headerClassName)}>
               {header}
             </TableHead>
           ))}
@@ -83,17 +90,11 @@ export function Table<Row>({
       </TableHeader>
       <TableBody>
         {rows.map((row) => (
-          <TableRow key={getRowKey(row)}>
-            {columns.map(({ id, cell, align, cellClassName }) => (
-              <TableCell
-                key={id}
-                className={cn(alignment[align ?? 'left'], cellClassName)}
-              >
-                {cell(row)}
-              </TableCell>
-            ))}
-          </TableRow>
+          <Fragment key={getRowKey(row)}>
+            {renderRow ? renderRow(row) : <TableDataRow row={row} columns={columns} />}
+          </Fragment>
         ))}
+        {trailingRows}
       </TableBody>
     </TableRoot>
   );

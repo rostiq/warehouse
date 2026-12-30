@@ -12,7 +12,7 @@ Warehouse ERP is an Odoo-inspired Warehouse Management System (WMS). It runs as 
 - **Frontend (`apps/web`):** React 19, TypeScript (strict), Vite 8, Tailwind CSS 4, shadcn/ui (`@base-ui/react`), TanStack Query 5, lucide-react
 - **Backend (`apps/api`):** Express 5, TypeScript, Prisma 8 (`src/prisma/contract.prisma`), PostgreSQL (`pg`)
 - **Shared (`packages/shared`):** Zod 4 schemas and `z.infer` types
-- **Deployment:** Northflank (`europe-west`), production domain `https://reservoir.pp.ua`
+- **Deployment:** Stage on Render Free + Neon Free (Frankfurt), `https://stage.reservoir.pp.ua`; production on Northflank (`europe-west`), `https://reservoir.pp.ua`.
 
 ## Project Structure
 
@@ -41,7 +41,9 @@ warehouse/
 │       │   ├── lib/           # api-client, hierarchy, utils
 │       │   ├── styles/        # Global CSS
 │       │   └── main.tsx
-│       └── server.mjs         # Production static server + /api proxy
+│       ├── server.mjs         # Production static server and request routing
+│       ├── server-proxy.mjs   # Same-origin API proxy and header filtering
+│       └── server.constants.mjs # Web server limits and static types
 ├── packages/
 │   └── shared/src/index.ts    # Shared Zod schemas, types, constants
 ├── Procfile
@@ -67,6 +69,8 @@ npm run typecheck -w apps/api        # tsc --noEmit for api
 npm run db:seed -w apps/api          # Seed test data
 npm exec -w apps/api -- prisma db migrate   # Apply DB migrations
 ```
+
+CI must pass the runtime dependency audit (`npm audit --omit=dev --audit-level=high`) in addition to lint, build and tests. Keep the required CI job name stable because GitHub enforces it on `main` and `production`.
 
 Before finishing any change, run the smallest check that covers it: `npm run build` for cross-package edits, or the typecheck/build of the one workspace you touched.
 
@@ -136,9 +140,66 @@ CORS_ORIGIN="http://localhost:5173"
 - Define schemas with Zod; export `z.infer<typeof Schema>` types next to them.
 - Be explicit about optional and nullable fields and validation limits.
 
+## Code Quality and Engineering Principles
+
+### Single Source of Truth (SSOT)
+- Define reusable domain values, configuration constants, statuses, roles, and supported options in a single authoritative location.
+- Derive TypeScript types from constant definitions whenever possible.
+- Reuse existing constants instead of duplicating literal values.
+- Keep shared frontend and backend domain definitions in the shared package.
+
+### Don't Repeat Yourself (DRY)
+- Avoid duplicating business logic, validation rules, and configuration values.
+- Extract reusable logic into appropriately scoped functions, hooks, or modules.
+- Do not introduce abstractions solely to eliminate incidental duplication.
+
+### Type Safety
+- Prefer `as const`, union types, and type guards over loosely typed strings.
+- Derive types from existing definitions rather than maintaining parallel declarations.
+- Validate external data at application boundaries.
+- Avoid unnecessary type assertions and `any`.
+
+### No Magic Values
+- Extract meaningful repeated strings and numbers into descriptive constants.
+- Centralize default values, limits, timeouts, storage keys, and configuration parameters.
+- Use semantic design tokens instead of hardcoded colors in UI components.
+- Keep obvious, local, and context-independent literals inline when extraction provides no meaningful benefit.
+
+### KISS and YAGNI
+- Prefer simple, readable, and maintainable solutions.
+- Avoid premature abstraction and unnecessary dependencies.
+- Do not implement functionality without a current requirement.
+- Balance consistency and reusability against implementation complexity.
+
+### Refactoring Policy
+- Before introducing new constants, types, or utilities, check whether equivalent definitions already exist.
+- Improve duplicated logic when modifying related code.
+- Avoid unrelated refactoring within feature or bug-fix pull requests.
+- Preserve existing behavior unless a behavioral change is explicitly required.
+- Cover refactored logic with appropriate automated tests.
+
+### Definition of Done
+Before submitting a pull request, verify that:
+- Domain values have a single source of truth.
+- No unnecessary duplication or magic values have been introduced.
+- Type safety is preserved.
+- Existing architectural boundaries are respected.
+- The implementation is not unnecessarily complex.
+- All required lint, build, and automated tests pass.
+
 ## Testing
 
-No test suite is configured yet (`npm test` is not implemented). Verify changes with the workspace build/typecheck and, for backend logic, a focused manual request against the local API.
+Run `npm test` for shared schema and API unit/contract tests. API tests live in
+`apps/api/test/unit` and `apps/api/test/integration`; shared contract tests live in
+`packages/shared/test`. Browser tests live in root `e2e/` with the Playwright
+configuration at the repository root. Integration and E2E tests require the
+disposable local `warehouse_test` database, as described in README.md. Never
+point these suites at a real inventory database or production account. Keep
+architecture decisions in `docs/adr/`. Run `npm run lint -w apps/web -- --max-warnings=0`
+for frontend changes. Root TypeScript 6 is pinned for ESLint compatibility; API
+and shared retain TypeScript 7 in their own workspaces. Health monitor scripts
+and tests live in `scripts/` and `scripts/test/`. Standalone web proxy contract
+tests also live in `scripts/test/` and use isolated local HTTP fixtures.
 
 ## Performance
 
@@ -147,17 +208,20 @@ No test suite is configured yet (`npm test` is not implemented). Verify changes 
 
 ## Git Strategy and Deployment
 
-Production deploys only from the `production` branch. Work in `feat/*` or `fix/*`, open a PR to `main`, and merge it. `main` is safe: it does not deploy.
+Stage deploys automatically from `main` on Render after CI checks pass. Production deploys only from `production` on Northflank. Work in `feat/*` or `fix/*` and open a PR to `main`.
 
 Release flow:
 
-1. Merge one or more PRs into `main`.
-2. Open a PR `main` -> `production` and merge it.
-3. Northflank deploys the new commit of `production` on both services (`warehouse`, `warehouse-web`) as combined services; CI+CD runs the root `npm run build`.
-4. Rollback: revert the commit in `production` (or deploy a previous commit in the Northflank panel).
+1. After successful CI and user approval, squash-merge feature/fix PRs into `main`.
+2. Verify main CI, the Render Stage deployment, and `/api/ready` at `https://stage.reservoir.pp.ua`. See `docs/stage.md` for configuration and verification.
+3. With separate user approval, open a release PR `main` -> `production` and merge using a merge commit.
+4. Northflank deploys the new commit of `production` on both services (`warehouse`, `warehouse-web`) as combined services; CI+CD runs the root `npm run build`.
+5. Rollback: revert the relevant commit through a PR, or with user approval deploy a previous commit in the corresponding hosting panel.
 
 Rules:
 - Never commit directly to `main` or `production`; always use a PR.
+- Stage uses its own Neon `warehouse_stage` database, credentials, and session secret. Never copy production data or secrets to Stage. Shared demo access is Stage-only.
+- Stage approval does not authorize a production release.
 - Do not push, deploy, or change external services without the user's permission.
 - Env: `API_ORIGIN` on `warehouse-web`; `DATABASE_URL`, `SESSION_SECRET`, `CORS_ORIGIN` on `warehouse`.
 - Domain `reservoir.pp.ua` is managed in Cloudflare (DNS only, not proxied) and routed through the `http` (8080) port of `warehouse-web`.

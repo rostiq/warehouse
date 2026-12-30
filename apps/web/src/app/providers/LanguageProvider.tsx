@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { messages, storageKey, type Language } from '@/i18n/messages';
+import { messages } from '@/i18n/messages';
+import { DEFAULT_LANGUAGE, parseLanguage, storageKey, type Language } from '@/i18n/language.constants';
 import { LanguageContext } from '@/i18n/useLanguage';
 
 interface LanguageProviderProps {
@@ -8,9 +9,9 @@ interface LanguageProviderProps {
 
 function readLanguage(): Language {
   try {
-    return localStorage.getItem(storageKey) === 'en' ? 'en' : 'uk';
+    return parseLanguage(localStorage.getItem(storageKey));
   } catch {
-    return 'uk';
+    return DEFAULT_LANGUAGE;
   }
 }
 

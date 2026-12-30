@@ -62,6 +62,9 @@ model Item {
 
   @@index([locationId])
   @@index([parentItemId])
+  @@index([parentItemId, createdAt, id], name: "Item_parent_created_id_idx")
+  @@index([createdAt, id], where: sql`"parentItemId" IS NULL`, name: "Item_root_created_id_idx")
+  @@index([createdAt, id], name: "Item_created_id_idx")
   @@index([createdById])
 }
 
@@ -83,4 +86,5 @@ model StockMove {
   @@index([fromLocationId])
   @@index([toLocationId])
   @@index([performedById])
+  @@index([createdAt, id], name: "StockMove_created_id_idx")
 }
