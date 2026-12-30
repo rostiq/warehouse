@@ -1,21 +1,10 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { ChevronRight, FolderTree } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { useLanguage } from '@/i18n/useLanguage';
+import { useDesktopLayout } from '@/lib/useDesktopLayout';
 import { LocationTreePanel, type LocationTreePanelProps } from './LocationTreePanel';
-
-const DESKTOP_LOCATIONS_MEDIA = '(min-width: 80rem)';
-
-function subscribeDesktop(callback: () => void) {
-  const media = window.matchMedia(DESKTOP_LOCATIONS_MEDIA);
-  media.addEventListener('change', callback);
-  return () => media.removeEventListener('change', callback);
-}
-
-function isDesktop() {
-  return window.matchMedia(DESKTOP_LOCATIONS_MEDIA).matches;
-}
 
 type LocationsNavigationProps = Omit<LocationTreePanelProps, 'collapsedIds' | 'onToggleBranch' | 'drawer'>;
 
@@ -48,7 +37,7 @@ function LocationsDrawer(props: LocationTreePanelProps) {
 }
 
 export function LocationsNavigation(props: LocationsNavigationProps) {
-  const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false);
+  const desktop = useDesktopLayout();
   const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(() => new Set());
 
   function toggleBranch(id: string) {

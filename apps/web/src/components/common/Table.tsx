@@ -7,6 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
 import { alignment } from './table-constants';
 
 export interface TableColumn<Row> {
@@ -15,6 +16,7 @@ export interface TableColumn<Row> {
   cell: (row: Row) => ReactNode;
   align?: keyof typeof alignment;
   cellClassName?: string;
+  headerClassName?: string;
 }
 
 export type TableState =
@@ -30,6 +32,7 @@ export interface TableProps<Row> {
   state?: TableState;
   renderRow?: (row: Row) => ReactNode;
   trailingRows?: ReactNode;
+  className?: string;
 }
 
 export function Table<Row>({
@@ -41,6 +44,7 @@ export function Table<Row>({
   state,
   renderRow,
   trailingRows,
+  className,
 }: TableProps<Row>) {
   if (state?.kind === 'loading') {
     return (
@@ -74,11 +78,11 @@ export function Table<Row>({
   }
 
   return (
-    <TableRoot aria-label={label}>
+    <TableRoot aria-label={label} className={className}>
       <TableHeader className="bg-muted">
         <TableRow>
-          {columns.map(({ id, header, align }) => (
-            <TableHead key={id} scope="col" className={alignment[align ?? 'left']}>
+          {columns.map(({ id, header, align, headerClassName }) => (
+            <TableHead key={id} scope="col" className={cn(alignment[align ?? 'left'], headerClassName)}>
               {header}
             </TableHead>
           ))}
