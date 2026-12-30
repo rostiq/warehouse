@@ -655,3 +655,56 @@ test('inventory details open from a row or keyboard and compact tables keep thre
   await expect(page.getByRole('dialog', { name: 'Item details' })).toHaveCount(0);
   expect(await policyViolations(page)).toEqual([]);
 });
+
+test('settings popup stays anchored to the gear across viewport sizes without layout shift', async ({ page }, testInfo) => {
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { user } }));
+  await page.route('**/api/locations', (route) => route.fulfill({ json: { locations: [locationDto] } }));
+  await page.route('**/api/items/level**', (route) => route.fulfill({
+    json: ItemLevelResponseSchema.parse({ items: [{ ...makeItem(1), hasChildren: false }], nextCursor: null }),
+  }));
+  await page.goto(`${origin}/app`);
+  const gear = page.getByRole('button', { name: 'Налаштування', exact: true });
+  const popup = page.getByRole('dialog', { name: 'Налаштування', exact: true });
+  const header = page.getByRole('banner');
+
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(gear).toBeVisible();
+    const before = await header.boundingBox();
+    await gear.focus();
+    await page.keyboard.press('Enter');
+    await expect(popup).toBeVisible();
+    await expect(gear).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(async () => {
+      const anchor = await gear.boundingBox();
+      const bounds = await popup.boundingBox();
+      const anchorCenter = anchor.x + anchor.width / 2;
+      return bounds.y >= anchor.y + anchor.height - 1 &&
+        bounds.y <= anchor.y + anchor.height + 20 &&
+        bounds.x <= anchorCenter && bounds.x + bounds.width >= anchorCenter &&
+        bounds.x >= 0 && bounds.x + bounds.width <= width;
+    }).toBe(true);
+    expect(Math.abs((await header.boundingBox()).height - before.height)).toBeLessThanOrEqual(1);
+    await expect(popup.getByRole('group', { name: 'Тема інтерфейсу' })).toBeVisible();
+    await expect(popup.getByRole('group', { name: 'Мова' })).toBeVisible();
+    if (width === 390 || width === 1280) {
+      await page.screenshot({ path: testInfo.outputPath(`settings-dev-${width}.png`), animations: 'disabled' });
+    }
+    await page.keyboard.press('Escape');
+    await expect(popup).toBeHidden();
+    await expect(gear).toBeFocused();
+  }
+
+  await gear.click();
+  await popup.getByRole('button', { name: 'English' }).click();
+  const english = page.getByRole('dialog', { name: 'Settings', exact: true });
+  await expect(english.getByRole('group', { name: 'Interface theme' })).toBeVisible();
+  await page.getByRole('heading', { name: 'Warehouse ERP' }).click();
+  await expect(english).toBeHidden();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await english.getByRole('button', { name: 'Dark', exact: true }).click();
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  await english.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(english).toBeHidden();
+});

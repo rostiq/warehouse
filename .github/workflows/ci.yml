@@ -77,6 +77,15 @@ jobs:
       - name: Browser end-to-end tests
         run: npm run test:e2e
 
+      - name: Upload synthetic DEV previews
+        if: success() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: reservoir-dev-preview
+          path: test-results/**/settings-dev-*.png
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Upload browser diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
