@@ -1,1 +1,1 @@
-export { LocationTreePanel } from './components/LocationTreePanel';
+export { LocationsNavigation } from './components/LocationsNavigation';
