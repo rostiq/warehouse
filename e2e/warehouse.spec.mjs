@@ -111,7 +111,7 @@ test('a committed receipt with a lost response is not applied twice on retry', a
   expect(stockMoves.filter((entry) => entry.itemId === item.id)).toHaveLength(1);
 });
 
-test('warehouse panels fill desktop height and scroll independently; mobile stacks them', async ({ page }) => {
+test('warehouse panels fill desktop height and scroll independently; mobile opens locations in a drawer', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const login = await page.request.post('/api/auth/login', {
     data: { email: 'admin@warehouse.local', password: 'Admin12345!' },
@@ -161,11 +161,22 @@ test('warehouse panels fill desktop height and scroll independently; mobile stac
   await expect(page.getByText('Айтеми та вкладеність', { exact: true })).toBeInViewport();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const mobileLeft = await locationCard.boundingBox();
+  const selector = page.getByRole('button', { name: /Вибрати локацію:/ });
+  await expect(locationCard).toHaveCount(0);
+  await expect(selector).toBeVisible();
+  await expect(itemsCard.getByText('Айтеми та вкладеність', { exact: true })).toBeInViewport();
   const mobileRight = await itemsCard.boundingBox();
-  expect(mobileLeft).not.toBeNull();
-  expect(mobileRight).not.toBeNull();
-  expect(mobileRight.y).toBeGreaterThanOrEqual(mobileLeft.y + mobileLeft.height);
+  expect(mobileRight.y).toBeLessThan(300);
+  await selector.click();
+  const drawer = page.getByRole('dialog', { name: 'Локації складу' });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByText(`L-${suffix}-27`, { exact: true })).toBeAttached();
+  await expect.poll(() => drawer.locator('[data-slot="card-content"]').evaluate((element) =>
+    element.scrollHeight > element.clientHeight)).toBe(true);
+  expect(Math.abs((await itemsCard.boundingBox()).y - mobileRight.y)).toBeLessThanOrEqual(1);
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(selector).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

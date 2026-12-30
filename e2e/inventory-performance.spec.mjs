@@ -448,3 +448,108 @@ test('large stock history opens one bounded page and retains rows across a faile
   console.log(JSON.stringify({ benchmark: 'synthetic stock history', moves: moves.length,
     firstPageRows: PAGE_SIZE, uncompressedFirstPageBytes: requests[0].bytes, uncompressedFullHistoryBaselineBytes: baselineBytes }));
 });
+
+test('a thousand locations stay out of the mobile and tablet inventory layout', async ({ page }) => {
+  await capturePolicyViolations(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const root = { ...locationDto, id: uuid(9000), code: 'TEST-ROOT', name: 'Drawer warehouse' };
+  const child = { ...locationDto, id: uuid(9001), code: 'UNICODE-A1', name: 'Стелаж Синій', type: 'rack', parentId: root.id };
+  const locations = [root, child, ...Array.from({ length: 998 }, (_, index) => ({
+    ...locationDto, id: uuid(10000 + index), code: `LOC-${index}`, name: `Synthetic location ${index}`,
+  }))];
+  const requests = [];
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { user } }));
+  await page.route('**/api/locations', (route) => route.fulfill({ json: { locations } }));
+  await page.route('**/api/items/level**', (route) => {
+    requests.push(new URL(route.request().url()).searchParams.get('locationId'));
+    return route.fulfill({ json: { items: [], nextCursor: null } });
+  });
+  await page.goto(`${origin}/app`);
+  const inventory = page.locator('main [data-slot="card"]').filter({
+    has: page.getByText('Айтеми та вкладеність', { exact: true }),
+  });
+  const selector = page.getByRole('button', { name: /Вибрати локацію:/ });
+  const drawer = page.getByRole('dialog', { name: 'Локації складу' });
+  await expect(inventory).toBeVisible();
+  await expect(selector).toBeVisible();
+  await expect(page.getByText(root.name, { exact: true })).toHaveCount(0);
+  const initial = await inventory.boundingBox();
+  expect(initial.y).toBeLessThan(300);
+  expect(initial.width).toBeGreaterThan(330);
+
+  await selector.click();
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByText('1000', { exact: true })).toBeVisible();
+  const scroll = drawer.locator('[data-slot="card-content"]');
+  await expect.poll(() => scroll.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+  await scroll.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  expect(await scroll.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  expect(Math.abs((await inventory.boundingBox()).y - initial.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs((await inventory.boundingBox()).width - initial.width)).toBeLessThanOrEqual(1);
+  await scroll.evaluate((element) => { element.scrollTop = 0; });
+
+  await drawer.getByRole('button', { name: `Згорнути локацію: ${root.name}` }).click();
+  await expect(drawer.getByText(child.name, { exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(selector).toBeFocused();
+  await selector.click();
+  await expect(drawer.getByRole('button', { name: `Розкрити локацію: ${root.name}` })).toHaveAttribute('aria-expanded', 'false');
+  const search = drawer.getByRole('textbox', { name: 'Пошук за назвою або кодом...' });
+  await search.fill('синій');
+  await expect(drawer.getByText(child.name, { exact: true })).toBeVisible();
+  await expect(drawer.getByText(root.name, { exact: true })).toBeVisible();
+  await expect(drawer.getByText('Synthetic location 997', { exact: true })).toHaveCount(0);
+  await search.fill('not-found');
+  await expect(drawer.getByText('Локацій за пошуком не знайдено')).toBeVisible();
+  await search.clear();
+  await expect(drawer.getByText(child.name, { exact: true })).toHaveCount(0);
+  await search.fill('unicode-a1');
+  await drawer.getByRole('button', { name: /UNICODE-A1/ }).click();
+  await expect(drawer).toBeHidden();
+  await expect(selector).toContainText(child.code);
+  await expect(selector).toBeFocused();
+  await expect.poll(() => requests.includes(child.id)).toBe(true);
+
+  for (const width of [320, 768, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(selector).toBeVisible();
+    await expect(inventory.getByText('Айтеми та вкладеність', { exact: true })).toBeInViewport();
+    const bounds = await inventory.boundingBox();
+    expect(bounds.width).toBeGreaterThan(width - 60);
+    expect(bounds.y).toBeLessThan(300);
+    await selector.click();
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole('button', { name: `Розкрити локацію: ${root.name}` })).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+
+  await page.getByRole('button', { name: 'English' }).click();
+  const englishSelector = page.getByRole('button', { name: /Select location:/ });
+  const englishDrawer = page.getByRole('dialog', { name: 'Warehouse locations' });
+  const themes = page.getByRole('group', { name: 'Interface theme' });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  for (const theme of ['Light', 'Dark', 'System']) {
+    await themes.getByRole('button', { name: theme, exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase());
+    await englishSelector.click();
+    await expect(englishDrawer.getByRole('textbox', { name: 'Search by name or code...' })).toBeVisible();
+    await expect(englishDrawer.locator('[data-slot=card]')).toHaveCSS('background-color',
+      theme === 'Light' ? 'rgb(255, 255, 255)' : 'rgb(17, 25, 35)');
+    await expect(englishDrawer.getByRole('button', { name: `Expand location: ${root.name}` })).toHaveAttribute('aria-expanded', 'false');
+    await englishDrawer.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(englishDrawer).toBeHidden();
+  }
+  await englishSelector.click();
+  await englishDrawer.getByRole('button', { name: /All locations/ }).click();
+  await expect(englishDrawer).toBeHidden();
+  await expect(englishSelector).toContainText('All locations');
+  await expect.poll(() => requests.at(-1)).toBe(null);
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(englishSelector).toHaveCount(0);
+  await expect(page.getByRole('button', { name: `Expand location: ${root.name}` })).toHaveAttribute('aria-expanded', 'false');
+  expect(await policyViolations(page)).toEqual([]);
+});

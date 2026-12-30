@@ -2,7 +2,7 @@ import { useLanguage } from '@/i18n/useLanguage';
 import { useState } from 'react';
 import type { ItemsQueryInput, UserDto } from '@warehouse/shared';
 import { ItemsPanel } from '@/features/items';
-import { LocationTreePanel } from '@/features/locations';
+import { LocationsNavigation } from '@/features/locations';
 import { getErrorMessage } from '@/i18n/errors';
 import { canManageCatalog } from '@/lib/hierarchy';
 import { useLocationsQuery } from '@/queries/warehouse-queries';
@@ -35,8 +35,8 @@ export function WarehousePage({ user }: WarehousePageProps) {
   const canManage = canManageCatalog(user.role);
 
   return (
-    <div className="grid min-w-0 gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[320px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
-      <LocationTreePanel
+    <div className="grid min-w-0 gap-6 lg:min-h-0 lg:flex-1 lg:grid-rows-[auto_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)]">
+      <LocationsNavigation
         locations={locations}
         isLoading={locationsQuery.isPending}
         isError={locationsQuery.isError}
