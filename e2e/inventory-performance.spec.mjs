@@ -476,6 +476,8 @@ test('a thousand locations stay out of the mobile and tablet inventory layout', 
   const initial = await inventory.boundingBox();
   expect(initial.y).toBeLessThan(300);
   expect(initial.width).toBeGreaterThan(330);
+  expect((await selector.boundingBox()).width).toBeLessThan(initial.width * 0.7);
+  await expect(selector.locator('svg.lucide-chevron-right')).toBeVisible();
 
   await selector.click();
   await expect(drawer).toBeVisible();
@@ -526,14 +528,20 @@ test('a thousand locations stay out of the mobile and tablet inventory layout', 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 
-  await page.getByRole('button', { name: 'English' }).click();
+  await page.getByRole('button', { name: 'Налаштування', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Налаштування' }).getByRole('button', { name: 'English' }).click();
+  await page.keyboard.press('Escape');
   const englishSelector = page.getByRole('button', { name: /Select location:/ });
   const englishDrawer = page.getByRole('dialog', { name: 'Warehouse locations' });
-  const themes = page.getByRole('group', { name: 'Interface theme' });
+  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  const themes = settings.getByRole('group', { name: 'Interface theme' });
   await page.emulateMedia({ colorScheme: 'dark' });
   for (const theme of ['Light', 'Dark', 'System']) {
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await themes.getByRole('button', { name: theme, exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase());
+    await settings.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(settings).toBeHidden();
     await englishSelector.click();
     await expect(englishDrawer.getByRole('textbox', { name: 'Search by name or code...' })).toBeVisible();
     await expect(englishDrawer.locator('[data-slot=card]')).toHaveCSS('background-color',

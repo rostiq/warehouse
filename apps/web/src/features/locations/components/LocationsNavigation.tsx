@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
-import { ChevronDown, FolderTree } from 'lucide-react';
+import { ChevronRight, FolderTree } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { useLanguage } from '@/i18n/useLanguage';
@@ -32,13 +32,13 @@ function LocationsDrawer(props: LocationTreePanelProps) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="outline" className="w-full min-w-0 justify-between" />}
+      <DialogTrigger render={<Button variant="outline" className="w-fit max-w-full min-w-0 justify-self-start gap-2" />}
         aria-label={`${t.selectLocation}: ${label}`}>
         <span className="flex min-w-0 items-center gap-2">
           <FolderTree aria-hidden="true" className="size-4 shrink-0" />
           <span className="truncate">{label}</span>
         </span>
-        <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       </DialogTrigger>
       <DialogContent placement="left" showCloseButton={false}>
         <LocationTreePanel {...props} drawer onSelectLocation={selectLocation} />
