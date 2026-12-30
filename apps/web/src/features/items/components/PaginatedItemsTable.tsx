@@ -7,8 +7,9 @@ import { Button } from '@/components/ui/button';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { getErrorMessage } from '@/i18n/errors';
 import { useLanguage } from '@/i18n/useLanguage';
+import { useDesktopLayout } from '@/lib/useDesktopLayout';
 import { useItemLevelQuery } from '@/queries/warehouse-queries';
-import { buildItemColumns, type ItemDisplayRow, type MoveItemHandler } from './item-columns';
+import { buildItemColumns, type ItemDisplayRow, type MoveItemHandler, type ItemDetailsHandler } from './item-columns';
 
 type LevelQuery = ReturnType<typeof useItemLevelQuery>;
 type ItemColumns = readonly TableColumn<ItemDisplayRow>[];
@@ -95,9 +96,11 @@ interface ExpandableRowProps {
   depth: number;
   columns: ItemColumns;
   filters: ItemsQueryInput;
+  onDetails: ItemDetailsHandler;
+  compact: boolean;
 }
 
-function ExpandableRow({ item, depth, columns, filters }: ExpandableRowProps) {
+function ExpandableRow({ item, depth, columns, filters, onDetails, compact }: ExpandableRowProps) {
   const { t } = useLanguage();
   const [expanded, setExpanded] = useState(false);
 
@@ -112,13 +115,13 @@ function ExpandableRow({ item, depth, columns, filters }: ExpandableRowProps) {
     >
       {expanded ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
     </Button>
-  ) : <span aria-hidden="true" className="size-6 shrink-0" />;
+  ) : compact ? null : <span aria-hidden="true" className="size-6 shrink-0" />;
 
   return (
     <>
-      <TableDataRow row={{ item, depth, expandControl }} columns={columns} />
+      <TableDataRow row={{ item, depth, expandControl }} columns={columns} onRowClick={({ item }) => onDetails(item)} />
       {item.hasChildren && expanded ? (
-        <ChildLevel parent={item} depth={depth + 1} columns={columns} filters={filters} />
+        <ChildLevel parent={item} depth={depth + 1} columns={columns} filters={filters} onDetails={onDetails} compact={compact} />
       ) : null}
     </>
   );
@@ -129,15 +132,17 @@ interface ChildLevelProps {
   depth: number;
   columns: ItemColumns;
   filters: ItemsQueryInput;
+  onDetails: ItemDetailsHandler;
+  compact: boolean;
 }
 
-function ChildLevel({ parent, depth, columns, filters }: ChildLevelProps) {
+function ChildLevel({ parent, depth, columns, filters, onDetails, compact }: ChildLevelProps) {
   const query = useItemLevelQuery(parent.id, filters);
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
     <>
-      {items.map((item) => <ExpandableRow key={item.id} item={item} depth={depth} columns={columns} filters={filters} />)}
+      {items.map((item) => <ExpandableRow key={item.id} item={item} depth={depth} columns={columns} filters={filters} onDetails={onDetails} compact={compact} />)}
       <LevelStatus query={query} columnCount={columns.length} parentName={parent.name} />
     </>
   );
@@ -145,14 +150,16 @@ function ChildLevel({ parent, depth, columns, filters }: ChildLevelProps) {
 
 interface PaginatedItemsTableProps {
   onMove: MoveItemHandler;
+  onDetails: ItemDetailsHandler;
   filters: ItemsQueryInput;
   enabled: boolean;
 }
 
-export function PaginatedItemsTable({ onMove, filters, enabled }: PaginatedItemsTableProps) {
+export function PaginatedItemsTable({ onMove, onDetails, filters, enabled }: PaginatedItemsTableProps) {
   const { t, language } = useLanguage();
   const query = useItemLevelQuery(undefined, filters, enabled);
-  const columns = useMemo(() => buildItemColumns(t, onMove), [t, onMove]);
+  const compact = !useDesktopLayout();
+  const columns = useMemo(() => buildItemColumns(t, onMove, { compact, onDetails }), [t, onMove, compact, onDetails]);
   const rows: LevelViewRow[] = query.data?.pages.flatMap((page) =>
     page.items.map((item) => ({ item, depth: 0 })),
   ) ?? [];
@@ -176,12 +183,13 @@ export function PaginatedItemsTable({ onMove, filters, enabled }: PaginatedItems
       ) : null}
       <Table<LevelViewRow>
         label={t.items}
+        className={compact ? "table-fixed" : undefined}
         rows={rows}
         getRowKey={({ item }) => item.id}
         columns={columns}
         emptyMessage={t.noItems}
         state={state}
-        renderRow={({ item, depth }) => <ExpandableRow item={item} depth={depth} columns={columns} filters={filters} />}
+        renderRow={({ item, depth }) => <ExpandableRow item={item} depth={depth} columns={columns} filters={filters} onDetails={onDetails} compact={compact} />}
         trailingRows={<LevelStatus query={query} columnCount={columns.length} />}
       />
     </>

@@ -1,6 +1,6 @@
 import { useLanguage } from '@/i18n/useLanguage';
 import { useCallback, useState } from 'react';
-import { ITEM_SEARCH_MAX_LENGTH, type ItemsQueryInput, type LocationDto } from '@warehouse/shared';
+import { ITEM_SEARCH_MAX_LENGTH, type ItemWithRelationsDto, type ItemsQueryInput, type LocationDto } from '@warehouse/shared';
 import {
   ArrowRightLeft,
   History,
@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { StockMoveModal, StockMoveHistoryModal } from '@/features/stock-moves';
+import { ItemDetailsModal } from '../modals/ItemDetailsModal';
 import { CreateItemModal } from '../modals/CreateItemModal';
 import { PaginatedItemsTable } from './PaginatedItemsTable';
 import { Button } from '@/components/ui/button';
@@ -23,7 +24,8 @@ import {
 import { Input } from '@/components/ui/input';
 
 type ActiveModal =
-  { kind: 'item' } | { kind: 'move'; itemId?: string } | { kind: 'history' };
+  { kind: 'item' } | { kind: 'move'; itemId?: string } | { kind: 'history' } |
+  { kind: 'details'; item: ItemWithRelationsDto };
 
 interface ItemsPanelProps {
   filters: ItemsQueryInput;
@@ -51,6 +53,10 @@ export function ItemsPanel({
 
   const openMove = useCallback((itemId: string) => {
     setModal({ kind: 'move', itemId });
+  }, []);
+
+  const openDetails = useCallback((item: ItemWithRelationsDto) => {
+    setModal({ kind: 'details', item });
   }, []);
 
   function closeModal() {
@@ -141,6 +147,7 @@ export function ItemsPanel({
             filters={filters}
             enabled={isSearchReady}
             onMove={openMove}
+            onDetails={openDetails}
           />
         </div>
       </CardContent>
@@ -152,6 +159,9 @@ export function ItemsPanel({
           locations={locations}
           defaultLocationId={selectedLocation?.id ?? null}
         />
+      ) : null}
+      {modal?.kind === 'details' ? (
+        <ItemDetailsModal item={modal.item} onClose={closeModal} onMove={openMove} />
       ) : null}
       <StockMoveModal
         open={modal?.kind === 'move'}

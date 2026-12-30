@@ -561,3 +561,97 @@ test('a thousand locations stay out of the mobile and tablet inventory layout', 
   await expect(page.getByRole('button', { name: `Expand location: ${root.name}` })).toHaveAttribute('aria-expanded', 'false');
   expect(await policyViolations(page)).toEqual([]);
 });
+
+test('inventory details open from a row or keyboard and compact tables keep three columns', async ({ page }) => {
+  const root = { ...makeItem(100), name: 'Synthetic parent with a long descriptive name',
+    sku: 'PARENT-' + 'X'.repeat(48), quantity: 123456.75 };
+  const child = { ...makeItem(101, root), name: 'Nested synthetic item', unit: 'pieces' };
+  const moveRequests = [];
+  await capturePolicyViolations(page);
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { user } }));
+  await page.route('**/api/locations', (route) => route.fulfill({ json: { locations: [locationDto] } }));
+  await page.route('**/api/items/level**', (route) => {
+    const query = ItemLevelQuerySchema.parse(Object.fromEntries(new URL(route.request().url()).searchParams));
+    const items = query.parentItemId === root.id
+      ? [{ ...child, hasChildren: false }] : [{ ...root, hasChildren: true }];
+    return route.fulfill({ json: ItemLevelResponseSchema.parse({ items, nextCursor: null }) });
+  });
+  await page.route('**/api/items/move-options/page**', (route) => route.fulfill({
+    json: ItemMoveOptionsPageResponseSchema.parse({ items: [root, child], nextCursor: null }),
+  }));
+  await page.route('**/api/items/move-options/*', (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-1);
+    if (id === 'page') return route.fallback();
+    moveRequests.push(id);
+    expect(id).toBe(child.id);
+    return route.fulfill({ json: ItemMoveOptionResponseSchema.parse({ item: { ...child, quantity: 7 } }) });
+  });
+
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(`${origin}/app`);
+  const table = page.getByRole('table', { name: 'Айтеми та вкладеність' });
+  const rootRow = table.getByRole('row').filter({ has: page.getByText(root.sku, { exact: true }) });
+  await expect(table.getByRole('columnheader')).toHaveText(['Назва', 'SKU', 'Залишок']);
+  await rootRow.getByRole('button', { name: `Розкрити вкладені айтеми: ${root.name}` }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const childRow = table.getByRole('row').filter({ has: page.getByText(child.sku, { exact: true }) });
+  await expect(childRow).toBeVisible();
+  for (const width of [320, 390, 768, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(table.getByRole('columnheader')).toHaveText(['Назва', 'SKU', 'Залишок']);
+    await expect(childRow).toBeVisible();
+    await expect.poll(() => table.evaluate((element) => element.parentElement.scrollWidth <= element.parentElement.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+  await childRow.getByText(child.sku, { exact: true }).click();
+  let details = page.getByRole('dialog', { name: 'Деталі айтема' });
+  await expect(details).toBeVisible();
+  await expect(details.getByText(child.name, { exact: true })).toBeVisible();
+  await expect(details.getByText(child.sku, { exact: true })).toBeVisible();
+  await expect(details.getByText('1 pieces', { exact: true })).toBeVisible();
+  await expect(details.getByText(`${location.code} · ${location.name}`, { exact: true })).toBeVisible();
+  await expect(details.getByText(`${root.name} (${root.sku})`, { exact: true })).toBeVisible();
+  await expect(details.getByText(child.id, { exact: true })).toBeVisible();
+  await expect(details.getByText(user.id, { exact: true })).toBeVisible();
+  await expect(details.getByText('Створено', { exact: true })).toBeVisible();
+  await expect(details.getByText('Оновлено', { exact: true })).toBeVisible();
+  expect(moveRequests).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(details).toBeHidden();
+
+  const detailsButton = childRow.getByRole('button', { name: `Переглянути деталі: ${child.name}` });
+  await detailsButton.focus();
+  await page.keyboard.press('Enter');
+  await expect(details).toBeVisible();
+  await details.getByRole('button', { name: 'Рух запасів', exact: true }).click();
+  const moveDialog = page.getByRole('dialog', { name: 'Рух запасів' });
+  await expect(details).toBeHidden();
+  await expect(moveDialog).toBeVisible();
+  await expect(moveDialog.getByRole('combobox', { name: 'Айтем' })).toContainText(child.sku);
+  await expect(moveDialog.locator('#move-qty')).toHaveValue('7');
+  expect(moveRequests.length).toBeGreaterThanOrEqual(1);
+  expect(moveRequests.length).toBeLessThanOrEqual(2);
+  expect([...new Set(moveRequests)]).toEqual([child.id]);
+  await moveDialog.getByRole('button', { name: 'Скасувати', exact: true }).click();
+  await expect(moveDialog).toBeHidden();
+
+  await page.getByRole('button', { name: 'Налаштування', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Налаштування' }).getByRole('button', { name: 'English' }).click();
+  await page.keyboard.press('Escape');
+  const englishTable = page.getByRole('table', { name: 'Items and nesting' });
+  await expect(englishTable.getByRole('columnheader')).toHaveText(['Name', 'SKU', 'On hand']);
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await expect(englishTable.getByRole('columnheader')).toHaveText(['Name / Nesting', 'SKU', 'Location', 'On hand', 'Action']);
+  const englishChild = englishTable.getByRole('row').filter({ has: page.getByText(child.sku, { exact: true }) });
+  await expect(englishChild.getByRole('button', { name: 'Move', exact: true })).toBeVisible();
+  await englishChild.getByRole('button', { name: `View item details: ${child.name}` }).click();
+  details = page.getByRole('dialog', { name: 'Item details' });
+  await expect(details.getByText('Parent item', { exact: true })).toBeVisible();
+  await expect(details.getByText('Warehouse', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(details).toBeHidden();
+  await englishChild.getByRole('button', { name: 'Move', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Stock move' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Item details' })).toHaveCount(0);
+  expect(await policyViolations(page)).toEqual([]);
+});
