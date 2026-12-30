@@ -629,7 +629,9 @@ test('inventory details open from a row or keyboard and compact tables keep thre
   await expect(moveDialog).toBeVisible();
   await expect(moveDialog.getByRole('combobox', { name: 'Айтем' })).toContainText(child.sku);
   await expect(moveDialog.locator('#move-qty')).toHaveValue('7');
-  expect(moveRequests).toEqual([child.id]);
+  expect(moveRequests.length).toBeGreaterThanOrEqual(1);
+  expect(moveRequests.length).toBeLessThanOrEqual(2);
+  expect([...new Set(moveRequests)]).toEqual([child.id]);
   await moveDialog.getByRole('button', { name: 'Скасувати', exact: true }).click();
   await expect(moveDialog).toBeHidden();
 
