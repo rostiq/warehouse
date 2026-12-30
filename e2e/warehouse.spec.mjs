@@ -334,10 +334,24 @@ test('Stage demo UI enters the shared admin session without sending a password',
   await page.goto('/');
   await page.getByRole('button', { name: 'Спробувати демо' }).first().click();
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByText('Демонстраційний режим', { exact: true })).toBeVisible();
+  await expect(page.getByText('Демо', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /Обліковий запис.*Stage Admin/ })).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Демонстраційний режим', { exact: true })).toBeVisible();
+  await expect(page.getByText('Демо', { exact: true })).toBeVisible();
+  const brand = page.getByRole('heading', { name: 'Warehouse ERP', exact: true });
+  const uaBadge = page.getByText('Демо', { exact: true });
+  expect((await uaBadge.boundingBox()).x).toBeGreaterThan((await brand.boundingBox()).x);
+  await expect(page.getByText('Локації · Вкладені айтеми · Рухи запасів', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Налаштування', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Налаштування' }).getByRole('button', { name: 'English' }).click();
+  await page.keyboard.press('Escape');
+  const englishBadge = page.getByText('Demo', { exact: true });
+  await expect(englishBadge).toBeVisible();
+  expect((await englishBadge.boundingBox()).x).toBeGreaterThan((await brand.boundingBox()).x);
+  await expect(page.getByText('Locations · Nested items · Stock moves', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Українська' }).click();
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /Обліковий запис/ }).click();
   await page.getByRole('button', { name: 'Вийти', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Спробувати демо' })).toBeVisible();
@@ -375,7 +389,7 @@ test('public landing remains visible when the session service fails', async ({ p
   await expect(page.getByRole('banner').getByRole('link', { name: 'Увійти' })).toBeVisible();
 });
 
-test('ERP themes share the Industrial palette and persist with live system preference', async ({ page }) => {
+test('ERP settings modal preserves themes, locale and account access on mobile and desktop', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   const login = await page.request.post('/api/auth/login', {
     data: { email: 'admin@warehouse.local', password: 'Admin12345!' },
@@ -383,8 +397,17 @@ test('ERP themes share the Industrial palette and persist with live system prefe
   expect(login.status()).toBe(200);
   await page.goto('/app');
   const html = page.locator('html');
-  const themes = page.getByRole('group', { name: 'Тема інтерфейсу' });
+  const gear = page.getByRole('button', { name: 'Налаштування', exact: true });
+  const settings = page.getByRole('dialog', { name: 'Налаштування' });
+  const themes = settings.getByRole('group', { name: 'Тема інтерфейсу' });
   const panel = page.locator('main [data-slot="card"]').filter({ has: page.getByText('Локації складу', { exact: true }) });
+  await expect(gear).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Тема інтерфейсу' })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Мова' })).toHaveCount(0);
+  const avatar = page.getByRole('button', { name: /Обліковий запис/ });
+  expect((await gear.boundingBox()).x).toBeLessThan((await avatar.boundingBox()).x);
+  await gear.click();
+  await expect(settings).toBeVisible();
   await expect(themes.getByRole('button', { name: 'Системна', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(html).toHaveClass(/\bdark\b/);
   await expect(panel).toHaveCSS('background-color', 'rgb(17, 25, 35)');
@@ -392,7 +415,11 @@ test('ERP themes share the Industrial palette and persist with live system prefe
   await themes.getByRole('button', { name: 'Світла', exact: true }).click();
   await expect(html).not.toHaveClass(/\bdark\b/);
   await expect(panel).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await expect(gear).toBeFocused();
   await page.reload();
+  await gear.click();
   await expect(themes.getByRole('button', { name: 'Світла', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(html).not.toHaveClass(/\bdark\b/);
 
@@ -400,24 +427,31 @@ test('ERP themes share the Industrial palette and persist with live system prefe
   await expect(html).toHaveClass(/\bdark\b/);
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(html).toHaveClass(/\bdark\b/);
+  await settings.getByRole('button', { name: 'Закрити', exact: true }).click();
+  await expect(settings).toBeHidden();
   await page.getByRole('button', { name: 'Нова локація' }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog', { name: 'Нова локація' });
   await expect(dialog).toHaveCSS('background-color', 'rgb(19, 28, 40)');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 
+  await gear.click();
   await themes.getByRole('button', { name: 'Системна', exact: true }).click();
   await expect(html).not.toHaveClass(/\bdark\b/);
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(html).toHaveClass(/\bdark\b/);
   await page.reload();
+  await gear.click();
   await expect(themes.getByRole('button', { name: 'Системна', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
-  await page.getByRole('button', { name: 'English' }).click();
-  await expect(page.getByRole('group', { name: 'Interface theme' }).getByRole('button', { name: 'System', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await settings.getByRole('button', { name: 'English' }).click();
+  const english = page.getByRole('dialog', { name: 'Settings', exact: true });
+  await expect(english.getByRole('group', { name: 'Interface theme' }).getByRole('button', { name: 'System', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.setViewportSize({ width: 320, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole('group', { name: 'Interface theme' }).getByRole('button', { name: 'Light', exact: true }).click();
+  await english.getByRole('group', { name: 'Interface theme' }).getByRole('button', { name: 'Light', exact: true }).click();
+  await english.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(english).toBeHidden();
   await page.getByRole('button', { name: /Account/ }).click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);

@@ -8,6 +8,8 @@ export { languages, storageKey, type Language } from './language.constants';
 const uk = {
   language: 'Мова',
   theme: 'Тема інтерфейсу',
+  settings: 'Налаштування',
+  settingsDescription: 'Виберіть тему та мову інтерфейсу.',
   themeOptions: { [THEME.LIGHT]: 'Світла', [THEME.DARK]: 'Темна', [THEME.SYSTEM]: 'Системна' } satisfies Record<Theme, string>,
   title: 'Складський облік',
   close: 'Закрити',
@@ -22,7 +24,7 @@ const uk = {
   password: 'Пароль (мін. 8 символів)',
   testAccount: 'Тестовий акаунт',
   tryDemo: 'Спробувати демо',
-  demoMode: 'Демонстраційний режим',
+  demoMode: 'Демо',
   demoDisclaimer: 'Спільні тестові дані. Не додавайте реальні дані.',
   demoFailed: 'Не вдалося увійти в деморежим',
   signingIn: 'Вхід...',
@@ -30,7 +32,6 @@ const uk = {
   checkLogin: 'Перевірте введені дані',
   connectionFailed: 'Не вдалося з’єднатися із сервером',
 
-  subtitle: 'Локації · Вкладені айтеми · Рухи запасів',
   account: 'Обліковий запис',
   signOut: 'Вийти',
   signingOut: 'Вихід...',
@@ -131,6 +132,8 @@ export type Messages = typeof uk;
 const en: Messages = {
   language: 'Language',
   theme: 'Interface theme',
+  settings: 'Settings',
+  settingsDescription: 'Choose your interface theme and language.',
   themeOptions: { [THEME.LIGHT]: 'Light', [THEME.DARK]: 'Dark', [THEME.SYSTEM]: 'System' } satisfies Record<Theme, string>,
   title: 'Inventory management',
   close: 'Close',
@@ -145,7 +148,7 @@ const en: Messages = {
   password: 'Password (at least 8 characters)',
   testAccount: 'Test account',
   tryDemo: 'Try demo',
-  demoMode: 'Demo mode',
+  demoMode: 'Demo',
   demoDisclaimer: 'Shared test data. Do not enter real data.',
   demoFailed: 'Could not enter demo mode',
   signingIn: 'Signing in...',
@@ -153,7 +156,6 @@ const en: Messages = {
   checkLogin: 'Check your sign-in details',
   connectionFailed: 'Could not connect to the server',
 
-  subtitle: 'Locations · Nested items · Stock moves',
   account: 'Account',
   signOut: 'Sign out',
   signingOut: 'Signing out...',
